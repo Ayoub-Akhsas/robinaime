@@ -1,0 +1,64 @@
+{
+  "Navbar": {
+    "home": "Accueil",
+    "animeList": "Liste d'Anime",
+    "animeMovies": "Films d'Anime",
+    "seasonalAnime": "Anime de Saison",
+    "episodesSchedule": "Calendrier des Épisodes",
+    "contactUs": "Contactez-nous",
+    "search": "Rechercher...",
+    "newMovie": "Nouveau Film",
+    "genre": "Genre",
+    "country": "Pays",
+    "movie": "Film",
+    "tvSeries": "Série TV"
+  },
+  "Common": {
+    "loading": "Chargement...",
+    "noResults": "Aucun résultat trouvé",
+    "completed": "Terminé",
+    "ongoing": "En cours",
+    "episodes": "Épisodes",
+    "watchNow": "Regarder maintenant"
+  },
+  "AnimeList": {
+    "title": "Bibliothèque",
+    "titleHighlight": "Anime",
+    "subtitle": "Parcourez notre bibliothèque complète localement avec une vitesse fulgurante",
+    "tryAnotherLetter": "Essayez de sélectionner une autre lettre dans la liste ci-dessus."
+  },
+  "AnimeDetails": {
+    "releaseDate": "Date de sortie",
+    "episodesCount": "Épisodes",
+    "season": "Saison",
+    "type": "Type",
+    "status": "Statut",
+    "duration": "Durée",
+    "source": "Source",
+    "synopsis": "Synopsis",
+    "watchTrailer": "Voir la bande-annonce",
+    "malPage": "Page MAL",
+    "unknown": "Inconnu"
+  },
+  "Home": {
+    "trendingTitle": "Tendances actuelles",
+    "trendingSubtitle": "Les animes les plus populaires cette semaine",
+    "topTitle": "Top Anime",
+    "topSubtitle": "Les mieux notés de tous les temps",
+    "latestTitle": "Derniers épisodes",
+    "latestSubtitle": "Récemment mis à jour sur Witanime",
+    "viewAll": "Voir tout"
+  },
+  "Hero": {
+    "newEpisode": "Nouvel Épisode",
+    "playNow": "Regarder Maintenant",
+    "details": "Détails",
+    "subtitle": "Regardez le dernier épisode de {title}. Plongez dans l'action et suivez le voyage incroyable avec un streaming de haute qualité.",
+    "loading": "Chargement en cours..."
+  },
+  "Footer": {
+    "brand": "Witanime.com",
+    "termsPrivacy": "Conditions & Confidentialité",
+    "contacts": "Contacts"
+  }
+}

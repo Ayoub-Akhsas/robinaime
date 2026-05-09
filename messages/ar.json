@@ -1,0 +1,64 @@
+{
+  "Navbar": {
+    "home": "الرئيسية",
+    "animeList": "قائمة الأنمي",
+    "animeMovies": "أفلام الأنمي",
+    "seasonalAnime": "أنميات الموسم",
+    "episodesSchedule": "مواعيد الحلقات",
+    "contactUs": "إتصل بنا",
+    "search": "بحث...",
+    "newMovie": "فيلم جديد",
+    "genre": "تصنيف",
+    "country": "دولة",
+    "movie": "فيلم",
+    "tvSeries": "مسلسل"
+  },
+  "Common": {
+    "loading": "جاري التحميل...",
+    "noResults": "لم يتم العثور على نتائج",
+    "completed": "مكتمل",
+    "ongoing": "مستمر",
+    "episodes": "حلقات",
+    "watchNow": "مشاهدة الآن"
+  },
+  "AnimeList": {
+    "title": "دليل",
+    "titleHighlight": "الأنمي",
+    "subtitle": "تصفح مكتبتنا الكاملة محلياً بسرعة فائقة",
+    "tryAnotherLetter": "جرب اختيار حرف آخر من القائمة أعلاه."
+  },
+  "AnimeDetails": {
+    "releaseDate": "تاريخ العرض",
+    "episodesCount": "عدد الحلقات",
+    "season": "الموسم",
+    "type": "النوع",
+    "status": "حالة الأنمي",
+    "duration": "مدة الحلقة",
+    "source": "المصدر",
+    "synopsis": "القصة",
+    "watchTrailer": "عرض التريلر",
+    "malPage": "صفحة MAL",
+    "unknown": "غير معروف"
+  },
+  "Home": {
+    "trendingTitle": "الرائج الآن",
+    "trendingSubtitle": "الأنميات الأكثر شعبية هذا الأسبوع",
+    "topTitle": "أفضل الأنميات",
+    "topSubtitle": "الأعلى تقييماً على الإطلاق",
+    "latestTitle": "آخر الحلقات",
+    "latestSubtitle": "تم تحديثه مؤخراً على Witanime",
+    "viewAll": "عرض الكل"
+  },
+  "Hero": {
+    "newEpisode": "حلقة جديدة",
+    "playNow": "ابدأ المشاهدة",
+    "details": "التفاصيل",
+    "subtitle": "شاهد الحلقة الأحدث من {title}. انغمس في الأحداث وتابع الرحلة المذهلة مع بث عالي الجودة.",
+    "loading": "جاري تحميل الواجهة..."
+  },
+  "Footer": {
+    "brand": "Witanime.com",
+    "termsPrivacy": "الشروط والخصوصية",
+    "contacts": "تواصل معنا"
+  }
+}

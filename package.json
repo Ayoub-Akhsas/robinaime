@@ -6,12 +6,23 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "fetch:catalog": "node scripts/fetch-full-catalog.mjs",
+    "fetch:catalog:fast": "node scripts/fetch-full-catalog.mjs --skip-episode-details",
+    "convert:legacy": "node scripts/convert-old-to-new.mjs"
   },
   "dependencies": {
+    "clsx": "^2.1.1",
+    "embla-carousel-autoplay": "^8.6.0",
+    "embla-carousel-react": "^8.6.0",
+    "framer-motion": "^12.38.0",
+    "fuse.js": "^7.3.0",
+    "lucide-react": "^1.14.0",
     "next": "16.2.6",
+    "next-intl": "^4.11.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
