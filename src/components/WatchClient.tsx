@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import VideoPlayer from "@/components/ui/VideoPlayer";
 import {
   Search,
@@ -48,6 +48,41 @@ export default function WatchClient({
   const [liveServers, setLiveServers] = useState<Server[] | null>(null);
   const [serversLoading, setServersLoading] = useState(true);
   const [serversError, setServersError] = useState(false);
+  const [streamSwitchBusy, setStreamSwitchBusy] = useState(false);
+
+  const loadEpisodeServers = useCallback(async (): Promise<Server[]> => {
+    const id = episode.id;
+    if (id == null || Number.isNaN(Number(id))) {
+      throw new Error("invalid_episode");
+    }
+    const r = await fetch(`/api/episode/${id}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = (await r.json()) as { servers?: Server[] };
+    return Array.isArray(data.servers) ? data.servers : [];
+  }, [episode.id]);
+
+  const handleStreamSelect = useCallback(
+    async (server: Server, idx: number) => {
+      setStreamSwitchBusy(true);
+      try {
+        const list = await loadEpisodeServers();
+        setLiveServers(list);
+        const { streaming: st } = categorizeWatchServers(list);
+        const name = (server.name || "").trim();
+        const fresh =
+          st.find((s) => (s.name || "").trim() === name) ||
+          st.find((s) => s.url === server.url) ||
+          st[idx] ||
+          st[0];
+        setActiveUrl(fresh?.url ?? server.url);
+      } catch {
+        setActiveUrl(server.url);
+      } finally {
+        setStreamSwitchBusy(false);
+      }
+    },
+    [loadEpisodeServers],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -65,20 +100,18 @@ export default function WatchClient({
     setServersError(false);
     setLiveServers(null);
 
-    fetch(`/api/episode/${id}`, { cache: "no-store" })
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<{ servers?: Server[] }>;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setLiveServers(Array.isArray(data.servers) ? data.servers : []);
-        setServersError(false);
+    loadEpisodeServers()
+      .then((list) => {
+        if (!cancelled) {
+          setLiveServers(list);
+          setServersError(false);
+        }
       })
       .catch(() => {
-        if (cancelled) return;
-        setLiveServers(null);
-        setServersError(true);
+        if (!cancelled) {
+          setLiveServers(null);
+          setServersError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setServersLoading(false);
@@ -87,7 +120,7 @@ export default function WatchClient({
     return () => {
       cancelled = true;
     };
-  }, [episode.id]);
+  }, [episode.id, loadEpisodeServers]);
 
   const effectiveServers = useMemo((): Server[] => {
     if (liveServers !== null) return liveServers;
@@ -265,7 +298,7 @@ export default function WatchClient({
                   <h3 className="text-right text-base md:text-lg font-black text-white tracking-tight">
                     سيرفرات المشاهدة
                   </h3>
-                  {serversLoading ? (
+                  {serversLoading || streamSwitchBusy ? (
                     <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" aria-label="جاري تحميل السيرفرات" />
                   ) : null}
                 </div>
@@ -277,9 +310,13 @@ export default function WatchClient({
                         <button
                           key={`stream-${server.name}-${idx}-${server.url}`}
                           type="button"
-                          onClick={() => setActiveUrl(server.url)}
+                          disabled={serversLoading || streamSwitchBusy}
+                          onClick={() => {
+                            void handleStreamSelect(server, idx);
+                          }}
                           className={cn(
                             "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-black tracking-tight transition-all duration-300 border",
+                            (serversLoading || streamSwitchBusy) && "opacity-60 cursor-wait",
                             isActive
                               ? "bg-[#880808] text-white border-[#660606] shadow-[0_0_28px_rgba(136,8,8,0.55)] ring-2 ring-[#880808]/50"
                               : "bg-zinc-950/80 text-zinc-200 border-primary/35 hover:border-primary hover:bg-primary/15 hover:text-white hover:shadow-[0_0_18px_rgba(136,8,8,0.25)]"
