@@ -7,6 +7,13 @@ function haystack(s: Server): string {
   return `${s.name || ""} ${s.url || ""}`.toLowerCase();
 }
 
+/** Strict dedupe by normalized label (trim + lowercase). Keeps e.g. `mp4upload` vs `mp4upload (FHD)` as separate entries. */
+function dedupeByName(servers: Server[]): Server[] {
+  return Array.from(
+    new Map(servers.map((s) => [(s.name || "").trim().toLowerCase(), s])).values(),
+  );
+}
+
 /**
  * Split episode servers into iframe streaming vs external download links.
  * Streaming: known embed hosts (Mp4Upload, DoodStream, …) or obvious embed URL shapes.
@@ -68,5 +75,8 @@ export function categorizeWatchServers(servers: Server[]): {
     else streaming.push(s);
   }
 
-  return { streaming, downloads };
+  const finalStream = dedupeByName(streaming);
+  const finalDownload = dedupeByName(downloads);
+
+  return { streaming: finalStream, downloads: finalDownload };
 }
