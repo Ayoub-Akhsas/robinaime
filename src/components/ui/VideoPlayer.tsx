@@ -20,18 +20,12 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
       )}
       <iframe
         src={url}
+        allow="fullscreen; encrypted-media; picture-in-picture"
         allowFullScreen
-        // Sandbox tokens are deliberately minimal:
-        //   allow-scripts        — the embedded player needs to run JS to play video
-        //   allow-same-origin    — the player needs to read its own cookies/storage
-        //   allow-forms          — some embeds submit a quality/server selector form
-        //   allow-presentation   — enables Cast / Picture-in-Picture handoff
-        // Notably absent: allow-popups, allow-popups-to-escape-sandbox,
-        // allow-top-navigation. Those would let a hostile embed open ad-popunders
-        // or hijack the parent window's location.
-        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
-        // Don't leak our hostname or the user's path/query to the third-party embed.
-        referrerPolicy="no-referrer"
+        // Tokens below match hosts that refuse overly-strict sandboxes (“Sandboxed embed is not allowed”).
+        // allow-top-navigation weakens isolation; only load trusted embed URLs from your catalog.
+        sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation"
+        referrerPolicy="no-referrer-when-downgrade"
         className="w-full h-full border-none absolute inset-0 z-0"
         onLoad={() => setIsLoading(false)}
       />

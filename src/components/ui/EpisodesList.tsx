@@ -16,7 +16,7 @@ function getScreenshot(ep: Episode, fallback?: string): string {
   const shot = (ep.screenshot || "").trim() || (ep.thumbnail || "").trim();
   if (shot) return shot;
   if (fallback?.trim()) return fallback;
-  return "https://placehold.co/1280x720/18181b/3f3f46?text=No+Thumbnail";
+  return "https://placehold.co/400x600/18181b/3f3f46?text=No+Thumbnail";
 }
 
 export default function EpisodesList({ episodes, animeSlug, animeCover }: EpisodesListProps) {
@@ -81,7 +81,7 @@ export default function EpisodesList({ episodes, animeSlug, animeCover }: Episod
 
         <div className="mt-8">
           {filteredEpisodes.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 md:gap-8">
               {filteredEpisodes.map((ep, index) => {
                 const idx = episodes.indexOf(ep);
                 const stableIdx = idx >= 0 ? idx : index;
@@ -95,21 +95,21 @@ export default function EpisodesList({ episodes, animeSlug, animeCover }: Episod
                     href={watchLink}
                     className={cn(
                       "group relative block rounded-2xl overflow-hidden",
-                      "bg-[#0a0a0d] border border-white/5",
-                      "transition-all duration-300 ease-out",
-                      "hover:scale-[1.035] hover:border-primary",
-                      "hover:shadow-[0_0_28px_rgba(136,8,8,0.45),0_12px_40px_rgba(0,0,0,0.45)]",
+                      "bg-zinc-900 border border-white/5 shadow-2xl",
+                      "transition-all duration-500 ease-out",
+                      "hover:border-primary/50",
+                      "hover:shadow-[0_0_28px_rgba(136,8,8,0.35)]",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b]"
                     )}
                   >
-                    <div className="relative aspect-video overflow-hidden">
+                    <div className="relative aspect-[2/3] overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={screenshot}
                         alt={ep.title ? `${ep.title} — الحلقة ${epNumber}` : `الحلقة ${epNumber}`}
-                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
                         loading="lazy"
-                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                        sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 16vw"
                       />
 
                       <div
@@ -118,12 +118,12 @@ export default function EpisodesList({ episodes, animeSlug, animeCover }: Episod
                       />
 
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 scale-90 group-hover:scale-100">
-                        <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-[0_0_28px_rgba(136,8,8,0.65)] border border-white/10">
-                          <Play className="w-5 h-5 text-white fill-white translate-x-0.5" aria-hidden />
+                        <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-[0_0_30px_rgba(136,8,8,0.7)] border border-white/10">
+                          <Play className="w-6 h-6 text-white fill-white translate-x-0.5" aria-hidden />
                         </div>
                       </div>
 
-                      <div className="absolute inset-x-0 bottom-0 p-3 md:p-3.5 pt-10 bg-gradient-to-t from-black via-black/90 to-transparent">
+                      <div className="absolute inset-x-0 bottom-0 p-3 md:p-4 pt-12 bg-gradient-to-t from-black via-black/90 to-transparent">
                         <p className="text-white font-black text-sm md:text-base tracking-tight drop-shadow-md">
                           الحلقة {epNumber}
                         </p>
