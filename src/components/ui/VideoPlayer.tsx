@@ -15,7 +15,7 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
   const timeoutRef = useRef<number | null>(null);
 
   const STRICT_HOSTS = useMemo(
-    () => ["videa", "streamwish", "yonaplay", "hexload", "wahmi"],
+    () => ["file-upload", "hlswish", "videa", "hexload", "wahmi"],
     []
   );
 
