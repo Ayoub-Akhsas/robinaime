@@ -25,18 +25,41 @@ export function serversFromEpisodeApiPayload(raw: unknown): Server[] {
   const meta = ep.meta as Record<string, unknown>;
   const keys = ["servers", "dhd", "dsd", "dfhd", "dld"] as const;
   const out: Server[] = [];
+
+  const qualityTag: Record<(typeof keys)[number], string> = {
+    servers: "",
+    dfhd: "FHD",
+    dhd: "HD",
+    dsd: "SD",
+    dld: "LD",
+  };
+
+  const withQuality = (name: string, key: (typeof keys)[number]) => {
+    const tag = qualityTag[key];
+    if (!tag) return name;
+    const lower = name.toLowerCase();
+    // Avoid double-tagging if upstream already includes a quality marker.
+    if (/\b(fhd|full\s*hd|1080|720|hd|sd|ld|480|360)\b/.test(lower)) return name;
+    return `${name} (${tag})`;
+  };
+
   for (const key of keys) {
     const arr = meta[key];
     if (!Array.isArray(arr)) continue;
     for (const item of arr) {
       if (!item || typeof item !== "object") continue;
       const row = item as Record<string, unknown>;
-      const name = String(row.name ?? row.label ?? row.title ?? "Server").trim();
+      const rawName = String(row.name ?? row.label ?? row.title ?? "Server").trim();
       const url = String(row.url ?? row.link ?? row.src ?? "").trim();
-      if (url) out.push({ name: name || "Server", url });
+      if (!url) continue;
+      const baseName = rawName || "Server";
+      out.push({ name: withQuality(baseName, key), url });
     }
   }
-  return out;
+
+  // Strict URL dedupe: keep only the first occurrence of each exact URL.
+  const uniqueServers = Array.from(new Map(out.map((item) => [item.url, item])).values());
+  return uniqueServers;
 }
 
 export function episodeDetailUrl(episodeId: number): string {
