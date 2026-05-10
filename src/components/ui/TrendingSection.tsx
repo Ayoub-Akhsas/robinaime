@@ -2,10 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
+import type { EmblaCarouselType } from "embla-carousel";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+import Link from "next/link";
 import SkeletonCard from "./SkeletonCard";
-import { Link } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 import type { Anime } from "@/lib/api";
 
@@ -15,15 +15,13 @@ interface TrendingSectionProps {
   /** Tailwind classes applied to the outer wrapper — used by the home page
    *  to negative-margin this rail up over the hero. */
   className?: string;
-  /** Optional override for the section heading. Defaults to Home.trendingTitle. */
+  /** Optional section heading (Arabic). */
   title?: string;
 }
 
 export default function TrendingSection({ animes, isLoading = false, className, title }: TrendingSectionProps) {
-  const t      = useTranslations("Home");
-  const locale = useLocale();
-  const isRtl  = locale === "ar";
-  const heading = title ?? t("trendingTitle");
+  const heading = title ?? "الرائج الآن";
+  const isRtl = true;
 
   const [emblaRef, emblaApi] = useEmblaCarousel({
     direction: isRtl ? "rtl" : "ltr",
@@ -39,16 +37,17 @@ export default function TrendingSection({ animes, isLoading = false, className, 
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
 
-  const onSelect = useCallback((api: any) => {
+  const onSelect = useCallback((api: EmblaCarouselType) => {
     setPrevDisabled(!api.canScrollPrev());
     setNextDisabled(!api.canScrollNext());
   }, []);
 
   useEffect(() => {
     if (!emblaApi) return;
-    onSelect(emblaApi);
+    const id = requestAnimationFrame(() => onSelect(emblaApi));
     emblaApi.on("reInit", onSelect);
     emblaApi.on("select", onSelect);
+    return () => cancelAnimationFrame(id);
   }, [emblaApi, onSelect]);
 
   return (

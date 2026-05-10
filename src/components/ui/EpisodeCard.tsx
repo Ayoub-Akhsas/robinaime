@@ -1,9 +1,9 @@
 "use client";
 
-import { Link } from "@/i18n/routing";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Play } from "lucide-react";
-import type { Episode, Anime } from "@/lib/api";
+import { getEpisodeDisplayNumber, watchPageUrl, type Episode, type Anime } from "@/lib/api";
 
 interface EpisodeCardProps {
   episode: Episode;
@@ -13,9 +13,9 @@ interface EpisodeCardProps {
 
 export default function EpisodeCard({ episode, anime, index = 0 }: EpisodeCardProps) {
   const animeName = anime.name_en || anime.name || "";
-  const epNumber  = episode.number || "??";
+  const epNumber = getEpisodeDisplayNumber(episode, index);
   const image     = episode.screenshot || anime.image || "https://placehold.co/400x225/18181b/3f3f46?text=No+Screenshot";
-  const href      = `/anime/${anime.slug}/watch/${epNumber}`;
+  const href = watchPageUrl(anime.slug, String(epNumber));
 
   return (
     <motion.div

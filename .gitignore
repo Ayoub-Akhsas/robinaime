@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Optional fetcher diagnostics (pass --write-meta to scripts/fetch-full-catalog.mjs)
+src/data/meta.json
+src/data/meta.dry-run.json

@@ -1,22 +1,17 @@
 import Navbar from "@/components/layout/Navbar";
 import EpisodesList from "@/components/ui/EpisodesList";
-import { Link } from "@/i18n/routing";
+import Link from "next/link";
 import { Calendar, PlayCircle, Clock, Activity, Monitor, ExternalLink, PlaySquare, Eye, BookOpen } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getAnimeBySlug, getAllAnimes } from "@/lib/api";
+import { getAnimeBySlug, getAllAnimes, getEpisodeDisplayNumber, watchPageUrl } from "@/lib/api";
 
-// Pre-render every anime detail page at build time so the route is fully static.
 export const dynamic = "force-static";
 
 export function generateStaticParams() {
-  return getAllAnimes().map(a => ({ slug: a.slug }));
+  return getAllAnimes().map((a) => ({ slug: a.slug }));
 }
 
-export default async function AnimePage({
-  params,
-}: {
-  params: Promise<{ slug: string; locale: string }>;
-}) {
+export default async function AnimePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const anime = getAnimeBySlug(slug);
   if (!anime) notFound();
@@ -24,15 +19,16 @@ export default async function AnimePage({
   const poster = anime.image || "https://placehold.co/400x600/18181b/3f3f46?text=No+Poster";
 
   const metaItems = [
-    { label: "الموسم",       value: anime.year,          icon: Calendar },
-    { label: "حالة الأنمي",  value: anime.status,        icon: Activity },
-    { label: "النوع",        value: anime.type,          icon: Monitor },
-    { label: "مدة الحلقة",   value: anime.duration,      icon: Clock },
-    { label: "عدد الحلقات",  value: anime.episode_count, icon: PlayCircle },
-    { label: "المصدر",       value: anime.source,        icon: BookOpen },
-  ].filter(m => m.value);
+    { label: "الموسم", value: anime.year, icon: Calendar },
+    { label: "حالة الأنمي", value: anime.status, icon: Activity },
+    { label: "النوع", value: anime.type, icon: Monitor },
+    { label: "مدة الحلقة", value: anime.duration, icon: Clock },
+    { label: "عدد الحلقات", value: anime.episode_count, icon: PlayCircle },
+    { label: "المصدر", value: anime.source, icon: BookOpen },
+  ].filter((m) => m.value);
 
-  const firstEpisodeNumber = anime.episodes?.[0]?.number || "1";
+  const firstEp = anime.episodes?.[0];
+  const firstEpisodeNumber = firstEp ? getEpisodeDisplayNumber(firstEp, 0) : "1";
 
   return (
     <main className="min-h-screen pb-20 bg-[#09090b] font-cairo" dir="rtl">
@@ -43,7 +39,11 @@ export default async function AnimePage({
           <div className="absolute inset-0 bg-gradient-to-b from-primary/5 via-transparent to-[#09090b]" />
           <div
             className="absolute top-0 left-0 w-full h-full opacity-10"
-            style={{ backgroundImage: "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.05) 1px, transparent 0)", backgroundSize: "40px 40px" }}
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.05) 1px, transparent 0)",
+              backgroundSize: "40px 40px",
+            }}
           />
         </div>
 
@@ -52,7 +52,11 @@ export default async function AnimePage({
             <div className="w-full lg:w-[320px] shrink-0 mx-auto lg:mx-0">
               <div className="relative group aspect-[2/3] rounded-3xl overflow-hidden shadow-2xl shadow-primary/10 border border-white/5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={poster} alt={anime.name_ar || anime.name_en} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                <img
+                  src={poster}
+                  alt={anime.name_ar || anime.name_en}
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               </div>
             </div>
@@ -72,15 +76,16 @@ export default async function AnimePage({
                 </div>
 
                 {anime.name_en && (
-                  <h2 className="text-xl md:text-2xl font-bold text-zinc-500">
-                    {anime.name_en}
-                  </h2>
+                  <h2 className="text-xl md:text-2xl font-bold text-zinc-500">{anime.name_en}</h2>
                 )}
 
                 <div className="flex flex-wrap gap-2 justify-start">
                   {anime.genres && anime.genres.length > 0 ? (
                     anime.genres.map((genre) => (
-                      <span key={genre} className="px-4 py-1.5 bg-zinc-900 border border-white/5 rounded-full text-xs font-bold text-zinc-300 hover:border-primary/50 hover:text-primary transition-all cursor-default">
+                      <span
+                        key={genre}
+                        className="px-4 py-1.5 bg-zinc-900 border border-white/5 rounded-full text-xs font-bold text-zinc-300 hover:border-primary/50 hover:text-primary transition-all cursor-default"
+                      >
                         {genre.startsWith("#") ? `#${genre.slice(1)}` : genre}
                       </span>
                     ))
@@ -111,20 +116,30 @@ export default async function AnimePage({
 
               <div className="flex flex-wrap gap-4 pt-4">
                 <Link
-                  href={`/anime/${slug}/watch/${firstEpisodeNumber}`}
+                  href={watchPageUrl(slug, firstEpisodeNumber)}
                   className="flex items-center gap-3 px-8 py-4 bg-primary text-white rounded-2xl font-black text-sm hover:bg-primary-400 transition-all shadow-[0_0_25px_rgba(136,8,8,0.5)] hover:scale-105"
                 >
                   <PlayCircle className="w-5 h-5 fill-white" />
                   مشاهدة الآن
                 </Link>
                 {anime.trailer && (
-                  <a href={anime.trailer} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-8 py-4 bg-transparent border-2 border-primary text-primary rounded-2xl font-black text-sm hover:bg-primary/10 hover:shadow-[0_0_25px_rgba(136,8,8,0.5)] hover:scale-105 transition-all">
+                  <a
+                    href={anime.trailer}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 px-8 py-4 bg-transparent border-2 border-primary text-primary rounded-2xl font-black text-sm hover:bg-primary/10 hover:shadow-[0_0_25px_rgba(136,8,8,0.5)] hover:scale-105 transition-all"
+                  >
                     <PlaySquare className="w-5 h-5" />
                     عرض التريلر
                   </a>
                 )}
                 {anime.mal_page && (
-                  <a href={anime.mal_page} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-8 py-4 bg-zinc-900 text-white rounded-2xl font-black text-sm border border-white/5 hover:bg-zinc-800 transition-all">
+                  <a
+                    href={anime.mal_page}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3 px-8 py-4 bg-zinc-900 text-white rounded-2xl font-black text-sm border border-white/5 hover:bg-zinc-800 transition-all"
+                  >
                     <ExternalLink className="w-5 h-5" />
                     صفحة MAL
                   </a>

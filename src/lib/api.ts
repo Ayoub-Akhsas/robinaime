@@ -1,18 +1,9 @@
 /**
- * Local-data accessor. The site is 100 % driven by src/data/animes.json,
- * which is produced by `scripts/fetch-full-catalog.mjs`. There are no
- * runtime fetches anymore.
- *
- * The legacy fetcher functions (getLatestEpisodes, getAnimeDetails,
- * getAnimeEpisodes, searchAnimes, fetchAllAnime, getAnimeTotalCount,
- * getEpisodeDetails) have been removed.
+ * Local catalog: `src/data/animes.json` (built by `scripts/fetch-full-catalog.mjs`).
+ * All accessors are sync; no runtime network.
  */
 
 import animesData from "@/data/animes.json";
-
-// ───────────────────────────────────────────────────────────────────────────
-// Schema (must stay in sync with scripts/fetch-full-catalog.mjs::shapeAnime)
-// ───────────────────────────────────────────────────────────────────────────
 
 export interface Server {
   name: string;
@@ -22,11 +13,18 @@ export interface Server {
 export interface Episode {
   id: number;
   number: string | null;
+  /** Alternate key in some JSON exports; treated like `number` when set. */
+  episode_number?: string | number | null;
   title: string;
   servers: Server[];
   screenshot: string;
+  /** Optional alternate image key from some exports. */
+  thumbnail?: string;
   views: number;
   video_type?: string;
+  /** WordPress-style dates when present on shaped JSON. */
+  date?: string;
+  modified?: string;
 }
 
 export interface Anime {
@@ -38,21 +36,20 @@ export interface Anime {
   description: string;
   image: string;
   cover: string;
-  status: string;          // "Completed" | "Ongoing" | "Upcoming" | "Unknown"
-  type: string;            // "TV" | "Movie" | "Special" | "OVA" | "ONA"
+  status: string;
+  type: string;
   year: string;
   season: string;
   rating: number;
   views_count: number;
-  genres: string[];        // resolved Arabic names from the new fetcher;
-                           // legacy-converted rows hold "#<term-id>" markers.
+  genres: string[];
   episode_count: number;
   episodes: Episode[];
-  broadcast_day: string | null;   // English day name ("Saturday") or null
+  broadcast_day: string | null;
   duration: string;
-  source: string;          // adaptation source ("رواية خفيفة", etc.)
-  alphabet_en: string;     // pre-bucketed A-Z letter
-  alphabet_ar: string;     // pre-bucketed Arabic letter
+  source: string;
+  alphabet_en: string;
+  alphabet_ar: string;
   mal_page: string;
   trailer: string;
   raw: Record<string, unknown>;
@@ -60,18 +57,12 @@ export interface Anime {
   fetched_at: string;
 }
 
-// ───────────────────────────────────────────────────────────────────────────
-// Indexes built once at module load.
-// ───────────────────────────────────────────────────────────────────────────
-
 const ALL: Anime[] = (animesData as unknown as Anime[]) ?? [];
 
 const BY_SLUG = new Map<string, Anime>();
-for (const a of ALL) if (a?.slug) BY_SLUG.set(a.slug, a);
-
-// ───────────────────────────────────────────────────────────────────────────
-// Public, synchronous accessors. None of these touch the network.
-// ───────────────────────────────────────────────────────────────────────────
+for (const a of ALL) {
+  if (a?.slug) BY_SLUG.set(a.slug, a);
+}
 
 export function getAllAnimes(): Anime[] {
   return ALL;
@@ -81,41 +72,69 @@ export function getAnimeBySlug(slug: string): Anime | null {
   return BY_SLUG.get(slug) ?? null;
 }
 
-export function getEpisodeByNumber(slug: string, episodeNumber: string): Episode | null {
-  const anime = BY_SLUG.get(slug);
-  if (!anime) return null;
-  return anime.episodes.find(ep => String(ep.number) === String(episodeNumber)) ?? null;
+/** Stable episode label for URLs and UI (matches EpisodesList / fetcher). */
+export function getEpisodeDisplayNumber(ep: Episode, index: number): string {
+  const raw = ep.number ?? ep.episode_number;
+  if (raw !== null && raw !== undefined && String(raw).trim() !== "") {
+    return String(raw).trim();
+  }
+  return String(index + 1);
 }
 
-/** Top-N animes by view count. Used by Home and Trending. */
+export function getEpisodeByNumber(slug: string, episodeNumber: string): Episode | null {
+  const anime = BY_SLUG.get(slug);
+  if (!anime?.episodes?.length) return null;
+  const target = decodeURIComponent(episodeNumber).trim();
+  const i = anime.episodes.findIndex((e, idx) => getEpisodeDisplayNumber(e, idx) === target);
+  if (i === -1) return null;
+  return anime.episodes[i] ?? null;
+}
+
+/** Canonical watch URL: `/watch/{slug}?ep={displayNumber}` */
+export function watchPageUrl(slug: string, episodeDisplay: string): string {
+  return `/watch/${encodeURIComponent(slug)}?ep=${encodeURIComponent(episodeDisplay)}`;
+}
+
 export function getTrendingAnimes(limit = 12): Anime[] {
   return [...ALL]
     .sort((a, b) => (b.views_count || 0) - (a.views_count || 0))
     .slice(0, limit);
 }
 
-/** Top-N best-rated animes. Falls back to view count as tiebreaker so
- *  legacy-converted rows (which often have rating = 0) still rank sensibly. */
 export function getTopAnimes(limit = 12): Anime[] {
-  return [...ALL]
-    .sort((a, b) => {
-      const rA = a.rating || 0;
-      const rB = b.rating || 0;
-      if (rB !== rA) return rB - rA;
-      return (b.views_count || 0) - (a.views_count || 0);
-    })
-    .slice(0, limit);
+  return [...ALL].sort((a, b) => {
+    const rA = a.rating || 0;
+    const rB = b.rating || 0;
+    if (rB !== rA) return rB - rA;
+    return (b.views_count || 0) - (a.views_count || 0);
+  }).slice(0, limit);
 }
 
-/** Most-recently-fetched animes — closest local proxy for "Latest". */
 export function getLatestAnimes(limit = 18): Anime[] {
   return [...ALL]
-    .sort((a, b) => (b.fetched_at || '').localeCompare(a.fetched_at || ''))
+    .sort((a, b) => (b.fetched_at || "").localeCompare(a.fetched_at || ""))
     .slice(0, limit);
 }
 
-/** Animes scheduled to air on a given English day name (case-insensitive). */
 export function getAnimesByBroadcastDay(day: string): Anime[] {
   const target = day.toLowerCase().trim();
-  return ALL.filter(a => (a.broadcast_day || '').toLowerCase().trim() === target);
+  return ALL.filter((a) => (a.broadcast_day || "").toLowerCase().trim() === target);
+}
+
+/** Per-anime “latest” = highest episode number; list sorted by episode views. */
+export function getLatestEpisodeFeed(animes: Anime[], limit = 18): { episode: Episode; anime: Anime }[] {
+  const rows: { episode: Episode; anime: Anime }[] = [];
+  for (const anime of animes) {
+    if (!anime.episodes?.length) continue;
+    const last = [...anime.episodes].sort(
+      (x, y) => (parseInt(String(y.number || "0"), 10) || 0) - (parseInt(String(x.number || "0"), 10) || 0)
+    )[0];
+    if (last) rows.push({ episode: last, anime });
+  }
+  return rows
+    .sort(
+      (p, q) =>
+        (q.episode.views || q.anime.views_count || 0) - (p.episode.views || p.anime.views_count || 0)
+    )
+    .slice(0, limit);
 }

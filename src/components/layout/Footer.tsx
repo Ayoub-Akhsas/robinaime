@@ -1,8 +1,5 @@
-import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/routing";
+import Link from "next/link";
 
-/* Inline social glyphs — lucide-react in this project (v1.14.0) doesn't ship
-   YouTube/Instagram/Discord/Telegram, so we keep the brand marks honest. */
 function TelegramIcon({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
@@ -36,42 +33,29 @@ function InstagramIcon({ className = "" }: { className?: string }) {
 }
 
 const SOCIAL_LINKS = [
-  { name: "Telegram",  href: "#", Icon: TelegramIcon },
-  { name: "Discord",   href: "#", Icon: DiscordIcon },
-  { name: "YouTube",   href: "#", Icon: YoutubeIcon },
+  { name: "Telegram", href: "#", Icon: TelegramIcon },
+  { name: "Discord", href: "#", Icon: DiscordIcon },
+  { name: "YouTube", href: "#", Icon: YoutubeIcon },
   { name: "Instagram", href: "#", Icon: InstagramIcon },
 ];
 
 export default function Footer() {
-  const t = useTranslations("Footer");
-
   return (
     <footer className="relative w-full border-t border-white/5 bg-[#0a0a0d] mt-auto">
       <div className="container mx-auto px-4 md:px-8 py-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          {/* Brand + text links — start side, follows reading direction */}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link
-              href="/"
-              className="text-white font-bold text-sm hover:text-primary transition-colors"
-            >
-              {t("brand")}
+            <Link href="/" className="text-white font-bold text-sm hover:text-primary transition-colors">
+              RobinAnime
             </Link>
-            <Link
-              href="/"
-              className="text-zinc-500 text-sm hover:text-white transition-colors"
-            >
-              {t("termsPrivacy")}
+            <Link href="/" className="text-zinc-500 text-sm hover:text-white transition-colors">
+              الشروط والخصوصية
             </Link>
-            <Link
-              href="/"
-              className="text-zinc-500 text-sm hover:text-white transition-colors"
-            >
-              {t("contacts")}
+            <Link href="/" className="text-zinc-500 text-sm hover:text-white transition-colors">
+              تواصل معنا
             </Link>
           </div>
 
-          {/* Social icons — end side, mirrors automatically in RTL */}
           <div className="flex items-center gap-2">
             {SOCIAL_LINKS.map(({ name, href, Icon }) => (
               <a

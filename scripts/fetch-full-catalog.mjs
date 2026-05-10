@@ -4,13 +4,34 @@
  *
  * Discover → Fetch → Merge → Write the full WitAnime/WordPress catalog into
  *   src/data/animes.json   (or src/data/animes.dry-run.json under --dry-run)
- *   src/data/meta.json     (route map + run statistics)
+ *
+ * Custom API endpoints (v1 + episode detail):
+ *   Search:          GET  {CUSTOM}/search-anime?search={query}
+ *   Details:         GET  {CUSTOM}/anime-details/{slug}
+ *   Episode IDs:     GET  {CUSTOM}/anime-episodes/green/blue/ldu/{slug}
+ *   Episode detail:  GET  {API_ROOT}custom-api/blue/ldo/frum/chd/not/loaded/v1/episode/{id}
+ *                    → servers[], screenshot, episode_number (looped per ID)
+ *
+ * Optional: --write-meta → src/data/meta.json (route map + run statistics; large).
  *
  * Usage:
  *   node scripts/fetch-full-catalog.mjs
  *   node scripts/fetch-full-catalog.mjs --dry-run
+ *   node scripts/fetch-full-catalog.mjs --write-meta
  *   node scripts/fetch-full-catalog.mjs --slug=naruto
- *   FETCH_DELAY_MS=500 node scripts/fetch-full-catalog.mjs
+ *   node scripts/fetch-full-catalog.mjs --limit=100
+ *
+ * --limit=N  Stop the /wp/v2/anime pagination after the first N posts (in API order)
+ *            and only enrich those N rows. The written JSON is merged with the
+ *            existing file so other slugs are kept (CI-friendly partial refresh).
+ *
+ * Rate limits (defaults tuned for speed vs bans):
+ *   BATCH_FETCH_DELAY_MS  — delay before each HTTP call at “catalog” pace (default 400).
+ *                            Falls back to FETCH_DELAY_MS if set (legacy).
+ *   EPISODE_DETAIL_DELAY_MS — delay between per-episode server fetches inside one anime (default 50).
+ *   BATCH_DELAY_MS        — pause after each concurrent batch of animes finishes (default 400).
+ *   ANIME_CONCURRENCY     — how many animes enrich in parallel (default 5).
+ *   SAVE_EVERY_N          — flush animes.json every N completed enrichments (default 10).
  *
  * Pure ESM, Node 18+, no dependencies outside node:* + global fetch.
  */
@@ -29,8 +50,18 @@ const __dirname  = path.dirname(__filename);
 const API_ROOT    = 'https://witanime.you/wp-json/';
 const WP_BASE     = `${API_ROOT}wp/v2`;
 const CUSTOM_BASE = `${API_ROOT}custom-api/v1`;
+/** Per-episode payload (servers + screenshot); not under /v1/. */
+const EPISODE_DETAIL_BASE = `${API_ROOT}custom-api/blue/ldo/frum/chd/not/loaded/v1/episode`;
 
-const FETCH_DELAY_MS = parseInt(process.env.FETCH_DELAY_MS || '300', 10);
+const BATCH_FETCH_DELAY_MS = parseInt(
+  process.env.BATCH_FETCH_DELAY_MS || process.env.FETCH_DELAY_MS || '400',
+  10,
+);
+const EPISODE_DETAIL_DELAY_MS = parseInt(process.env.EPISODE_DETAIL_DELAY_MS || '50', 10);
+/** Pause after each parallel batch of animes (wall-clock spacing between bursts). */
+const BATCH_DELAY_MS = parseInt(process.env.BATCH_DELAY_MS || '400', 10);
+const ANIME_CONCURRENCY = Math.max(1, parseInt(process.env.ANIME_CONCURRENCY || '5', 10));
+const SAVE_EVERY_N = Math.max(1, parseInt(process.env.SAVE_EVERY_N || '10', 10));
 
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
@@ -46,6 +77,10 @@ const VERBOSE     = ARGS.includes('--verbose') || !!process.env.VERBOSE;
 // Skip the per-episode detail fetch (saves N requests per anime where N ≈ 12).
 // Default: fetch episode details so the watch page actually has servers.
 const SKIP_EPISODE_DETAILS = ARGS.includes('--skip-episode-details');
+const WRITE_META           = ARGS.includes('--write-meta');
+
+const _limitArg = (ARGS.find((a) => a.startsWith('--limit=')) || '').split('=')[1];
+const FETCH_LIMIT = _limitArg ? Math.max(1, parseInt(_limitArg, 10) || 0) : null;
 
 const OUTPUT_DIR  = path.join(__dirname, '..', 'src', 'data');
 const ANIMES_PATH = path.join(OUTPUT_DIR, DRY_RUN ? 'animes.dry-run.json' : 'animes.json');
@@ -56,7 +91,7 @@ const STATUS_MAP = { '5': 'Completed', '4': 'Ongoing', '3': 'Upcoming' };
 const TYPE_MAP   = { '10': 'TV', '13': 'Movie', '14': 'Special', '12': 'OVA', '11': 'ONA' };
 
 // ────────────────────────────────────────────────────────────────────────────────
-// Run statistics (printed in the summary, also persisted to meta.json)
+// Run statistics (printed in the summary; persisted only with --write-meta)
 // ────────────────────────────────────────────────────────────────────────────────
 
 const STATS = {
@@ -70,6 +105,7 @@ const STATS = {
   metaKeysSeen:     new Set(),             // every term_meta key encountered
   taxonomiesFound:  new Map(),             // taxonomy slug → entry count
   schemaSurprises:  new Set(),             // term_meta keys not used in shaping
+  cacheSkipped:     0,                    // animes skipped — episodes already had servers
 };
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -114,8 +150,9 @@ async function fetchWithRetry(url, opts = {}, maxAttempts = 3) {
 }
 
 /** Centralised JSON fetch with rate-limit, retries, and stat collection. */
-async function fetchJson(url) {
-  await sleep(FETCH_DELAY_MS);
+async function fetchJson(url, { delayMs } = {}) {
+  const delay = delayMs ?? BATCH_FETCH_DELAY_MS;
+  await sleep(delay);
   try {
     const res = await fetchWithRetry(url);
     STATS.routesUsed.add(stripQuery(url));
@@ -284,13 +321,10 @@ function resolveGenres(rawGenres, genreMap) {
   return ids.map(id => genreMap.get(String(id))?.name || `#${id}`);
 }
 
-// Episodes endpoint returns an array of POST IDs (not full objects). To get
-// servers/screenshot/episode_number we fetch each post individually from the
-// obfuscated per-episode endpoint. That endpoint *does* return full data.
-const EPISODE_DETAIL_BASE = `${API_ROOT}custom-api/blue/ldo/frum/chd/not/loaded/v1/episode`;
-
 async function fetchEpisodeDetail(id) {
-  const res = await fetchJson(`${EPISODE_DETAIL_BASE}/${id}`);
+  const res = await fetchJson(`${EPISODE_DETAIL_BASE}/${id}`, {
+    delayMs: EPISODE_DETAIL_DELAY_MS,
+  });
   if (!res.ok || !res.data) return null;
   const ep = res.data;
   // Some episodes ship multiple quality tiers under separate keys (dhd/dsd/dfhd/dld)
@@ -308,6 +342,8 @@ async function fetchEpisodeDetail(id) {
     screenshot: ep.meta?.screenshot || ep.meta?.episode_screenshot || '',
     views:      parseInt(ep.meta?.post_views_count || '0', 10) || 0,
     video_type: ep.meta?.video_type || '',
+    date:       ep.date || ep.modified || ep.modified_gmt || null,
+    modified:   ep.modified || ep.modified_gmt || null,
   };
 }
 
@@ -326,8 +362,7 @@ async function fetchEpisodes(slug) {
     return ids.map(id => ({ id, number: null, title: '', servers: [], screenshot: '', views: 0 }));
   }
 
-  // Sequential fetch (FETCH_DELAY_MS already throttles each one). Failures are
-  // recorded as base entries so we never lose the ID.
+  // One HTTP request per episode ID so each row gets its own servers[] + screenshot.
   const out = [];
   for (const id of ids) {
     const detail = await fetchEpisodeDetail(id);
@@ -344,7 +379,7 @@ async function fetchEpisodes(slug) {
 // Returns { genres: string[], broadcastDay: string|null } — both possibly empty.
 async function scrapeAnimeHtml(link) {
   if (!link) return { genres: [], broadcastDay: null };
-  await sleep(FETCH_DELAY_MS);
+  await sleep(BATCH_FETCH_DELAY_MS);
   let html;
   try {
     const res = await fetchWithRetry(link);
@@ -374,6 +409,45 @@ async function scrapeAnimeHtml(link) {
 async function fetchAnimeDetails(slug) {
   const res = await fetchJson(`${CUSTOM_BASE}/anime-details/${slug}`);
   return res.ok ? res.data : null;
+}
+
+/** Site search — used as fallback when /wp/v2/anime?slug= returns nothing. */
+async function fetchSearchAnime(query) {
+  const q = String(query || '').trim();
+  if (!q) return [];
+  const res = await fetchJson(`${CUSTOM_BASE}/search-anime?search=${encodeURIComponent(q)}`);
+  if (!res.ok) return [];
+  const d = res.data;
+  if (Array.isArray(d)) return d;
+  if (Array.isArray(d?.data)) return d.data;
+  if (Array.isArray(d?.results)) return d.results;
+  if (Array.isArray(d?.posts)) return d.posts;
+  return [];
+}
+
+/** Resolve a WordPress /anime post for --slug= when the slug endpoint misses. */
+async function resolveWpAnimeItem(slug) {
+  const lookup = await fetchJson(`${WP_BASE}/anime?slug=${encodeURIComponent(slug)}`);
+  if (lookup.ok && Array.isArray(lookup.data) && lookup.data.length > 0) {
+    return lookup.data[0];
+  }
+  const hits = await fetchSearchAnime(slug);
+  for (const h of hits) {
+    const s = h.slug || h?.slug;
+    if (s && String(s).toLowerCase() === String(slug).toLowerCase()) {
+      return {
+        id:    h.id ?? h.ID,
+        slug:  h.slug,
+        title: h.title || { rendered: h.name || h.title_en || '' },
+        link:  h.link || h.url || '',
+        content: h.content,
+        yoast_head_json: h.yoast_head_json,
+        modified: h.modified,
+        modified_gmt: h.modified_gmt,
+      };
+    }
+  }
+  return null;
 }
 
 function shapeAnime({ wpItem, customDetails, episodes, genreMap, scraped }) {
@@ -448,14 +522,8 @@ function shapeAnime({ wpItem, customDetails, episodes, genreMap, scraped }) {
     mal_page:      meta.mal_page?.[0] || '',
     trailer:       meta.anime_trailer?.[0] || '',
     raw: {
-      wp_link:        wpItem.link,
-      wp_modified:    wpItem.modified || wpItem.modified_gmt || null,
-      term_meta_keys: Object.keys(meta),
-      genre_ids:      Array.isArray(meta.anime_genres)
-                        ? (typeof meta.anime_genres[0] === 'string' && meta.anime_genres[0].startsWith('a:')
-                            ? parsePhpSerializedArray(meta.anime_genres[0])
-                            : meta.anime_genres)
-                        : [],
+      wp_link:     wpItem.link || '',
+      wp_modified: wpItem.modified || wpItem.modified_gmt || null,
     },
     enriched:   customDetails !== null,
     fetched_at: new Date().toISOString(),
@@ -491,9 +559,13 @@ async function enrichOne(wpItem, genreMap) {
 // Catalog pagination
 // ────────────────────────────────────────────────────────────────────────────────
 
-async function fetchAllPages() {
+/**
+ * @param {number | null} maxItems  If set, stop pagination once this many posts are loaded (first N in API order).
+ */
+async function fetchAllPages(maxItems = null) {
   console.log('\n═══════════════════════════════════════════════════════════════');
   console.log('STEP 2 · Paginated catalog fetch');
+  if (maxItems != null) console.log(`  (--limit=${maxItems}: will stop after ${maxItems} items)`);
   console.log('═══════════════════════════════════════════════════════════════\n');
 
   const all = [];
@@ -508,6 +580,12 @@ async function fetchAllPages() {
     }
     if (!Array.isArray(res.data) || res.data.length === 0) break;
     all.push(...res.data);
+    if (maxItems != null && all.length >= maxItems) {
+      const trimmed = all.slice(0, maxItems);
+      console.log(`  page ${page}: trimmed to --limit=${maxItems} (cumulative: ${trimmed.length})`);
+      console.log(`\n  ✓ ${trimmed.length} animes loaded from /wp/v2/anime (limit applied)\n`);
+      return trimmed;
+    }
     if (totalPages == null) {
       const tp = res.headers?.get?.('X-WP-TotalPages');
       totalPages = tp ? parseInt(tp, 10) : null;
@@ -520,17 +598,71 @@ async function fetchAllPages() {
       break;
     }
   }
-  console.log(`\n  ✓ ${all.length} animes loaded from /wp/v2/anime\n`);
-  return all;
+  const out = maxItems != null ? all.slice(0, maxItems) : all;
+  console.log(`\n  ✓ ${out.length} animes loaded from /wp/v2/anime\n`);
+  return out;
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
-// Main
+// Existing catalog (smart cache + incremental merge)
 // ────────────────────────────────────────────────────────────────────────────────
 
+function episodesFullyHaveServers(anime) {
+  if (SKIP_EPISODE_DETAILS) return false;
+  const eps = anime?.episodes;
+  if (!Array.isArray(eps) || eps.length === 0) return false;
+  return eps.every((ep) => Array.isArray(ep.servers) && ep.servers.length > 0);
+}
+
+async function loadExistingCatalogMap() {
+  try {
+    const raw = await fs.readFile(ANIMES_PATH, 'utf8');
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data)) return new Map();
+    const m = new Map();
+    for (const row of data) {
+      if (row?.slug) m.set(row.slug, row);
+    }
+    return m;
+  } catch {
+    return new Map();
+  }
+}
+
+/** Full catalog sorted for JSON write (merge of map values). */
+function catalogToSortedArray(catalogBySlug) {
+  const out = [...catalogBySlug.values()];
+  out.sort((a, b) => (a.name_en || '').localeCompare(b.name_en || ''));
+  return out;
+}
+
+async function writeAnimesJsonOnly(results) {
+  await fs.mkdir(OUTPUT_DIR, { recursive: true });
+  await fs.writeFile(ANIMES_PATH, JSON.stringify(results, null, 2), 'utf8');
+}
+
+async function enrichOneSafe(wpItem, genreMap) {
+  try {
+    return await enrichOne(wpItem, genreMap);
+  } catch (err) {
+    console.warn(`\n  ⚠ enrichment crashed for ${wpItem.slug}: ${err.message}`);
+    STATS.baseOnly++;
+    return shapeAnime({
+      wpItem,
+      customDetails: null,
+      episodes:      [],
+      genreMap,
+      scraped:       null,
+    });
+  }
+}
+
 async function main() {
-  console.log(`Configured: FETCH_DELAY_MS=${FETCH_DELAY_MS}, DRY_RUN=${DRY_RUN}, ` +
-              `SLUG=${SINGLE_SLUG || '(none)'}, VERBOSE=${VERBOSE}\n`);
+  console.log(`Configured: BATCH_FETCH_DELAY_MS=${BATCH_FETCH_DELAY_MS}, ` +
+              `EPISODE_DETAIL_DELAY_MS=${EPISODE_DETAIL_DELAY_MS}, BATCH_DELAY_MS=${BATCH_DELAY_MS}, ` +
+              `ANIME_CONCURRENCY=${ANIME_CONCURRENCY}, SAVE_EVERY_N=${SAVE_EVERY_N}, ` +
+              `FETCH_LIMIT=${FETCH_LIMIT ?? '(none)'}, ` +
+              `DRY_RUN=${DRY_RUN}, SLUG=${SINGLE_SLUG || '(none)'}, VERBOSE=${VERBOSE}\n`);
 
   await discoverRoutes();
   const genreMap = await buildTaxonomyMap('anime_genres');
@@ -544,13 +676,13 @@ async function main() {
     console.log(`\n═══════════════════════════════════════════════════════════════`);
     console.log(`STEP 3 · Single-slug debug for "${SINGLE_SLUG}"`);
     console.log(`═══════════════════════════════════════════════════════════════\n`);
-    const lookup = await fetchJson(`${WP_BASE}/anime?slug=${encodeURIComponent(SINGLE_SLUG)}`);
-    if (!lookup.ok || !Array.isArray(lookup.data) || lookup.data.length === 0) {
-      console.error(`✗ Slug "${SINGLE_SLUG}" not found in /wp/v2/anime.`);
+    const wpItem = await resolveWpAnimeItem(SINGLE_SLUG);
+    if (!wpItem || !wpItem.slug) {
+      console.error(`✗ Slug "${SINGLE_SLUG}" not found (wp/v2/anime or search-anime).`);
       await persistMeta([]);
       process.exit(1);
     }
-    const shaped = await enrichOne(lookup.data[0], genreMap);
+    const shaped = await enrichOne(wpItem, genreMap);
     console.log('\n--- SHAPED OBJECT ---');
     console.dir(shaped, { depth: null, colors: true });
     console.log('\n--- ALL term_meta KEYS SEEN ---');
@@ -559,7 +691,7 @@ async function main() {
     return;
   }
 
-  const items = await fetchAllPages();
+  const items = await fetchAllPages(FETCH_LIMIT);
   STATS.totalAnimes = items.length;
 
   console.log('═══════════════════════════════════════════════════════════════');
@@ -567,22 +699,59 @@ async function main() {
   console.log('═══════════════════════════════════════════════════════════════\n');
 
   const limit = DRY_RUN ? Math.min(5, items.length) : items.length;
-  const results = [];
+  const catalogBySlug = await loadExistingCatalogMap();
+  const workIndices = [];
+
   for (let i = 0; i < limit; i++) {
     const item = items[i];
-    process.stdout.write(`  Enriching ${i + 1}/${limit} (${item.slug})...`.padEnd(80) + '\r');
-    try {
-      results.push(await enrichOne(item, genreMap));
-    } catch (err) {
-      console.warn(`\n  ⚠ enrichment crashed for ${item.slug}: ${err.message}`);
-      STATS.baseOnly++;
-      results.push(shapeAnime({ wpItem: item, customDetails: null, episodes: [], genreMap, scraped: null }));
+    const cached = catalogBySlug.get(item.slug);
+    if (episodesFullyHaveServers(cached)) {
+      STATS.cacheSkipped++;
+    } else {
+      workIndices.push(i);
     }
   }
+
+  console.log(`  Catalog merge: ${catalogBySlug.size} row(s) loaded from disk; ` +
+              `this run enriches ${limit} slug(s) from the API slice.`);
+  console.log(`  Smart-cache: ${STATS.cacheSkipped} animes skipped (episodes already had servers).`);
+  console.log(`  Work queue: ${workIndices.length} to enrich · concurrency=${ANIME_CONCURRENCY} · ` +
+              `${BATCH_DELAY_MS}ms between batches · ${EPISODE_DETAIL_DELAY_MS}ms between episode fetches.\n`);
+
+  let completedSinceLastSave = 0;
+
+  for (let b = 0; b < workIndices.length; b += ANIME_CONCURRENCY) {
+    const slice = workIndices.slice(b, b + ANIME_CONCURRENCY);
+    const batch = await Promise.all(
+      slice.map(async (i) => {
+        const item = items[i];
+        process.stdout.write(`  Enriching ${i + 1}/${limit} (${item.slug})...`.padEnd(80) + '\r');
+        const shaped = await enrichOneSafe(item, genreMap);
+        return { i, shaped };
+      }),
+    );
+
+    for (const { i, shaped } of batch) {
+      catalogBySlug.set(items[i].slug, shaped);
+      completedSinceLastSave++;
+    }
+
+    while (completedSinceLastSave >= SAVE_EVERY_N) {
+      await writeAnimesJsonOnly(catalogToSortedArray(catalogBySlug));
+      completedSinceLastSave -= SAVE_EVERY_N;
+      console.log(`\n  💾 Checkpoint: wrote ${ANIMES_PATH} (every ${SAVE_EVERY_N} enrichments)\n`);
+    }
+
+    if (b + ANIME_CONCURRENCY < workIndices.length) {
+      await sleep(BATCH_DELAY_MS);
+    }
+  }
+
   console.log('\n');
 
-  await writeOutputs(results);
-  await printSummary(results);
+  const finalMerged = catalogToSortedArray(catalogBySlug);
+  await writeOutputs(finalMerged);
+  await printSummary(finalMerged);
 }
 
 // ────────────────────────────────────────────────────────────────────────────────
@@ -597,12 +766,19 @@ async function writeOutputs(results) {
 }
 
 async function persistMeta(results) {
+  if (!WRITE_META) return;
   const meta = {
     total:            results.length,
     fetched_at:       new Date().toISOString(),
     api_base:         API_ROOT,
-    fetch_delay_ms:   FETCH_DELAY_MS,
+    fetch_delay_ms:        BATCH_FETCH_DELAY_MS,
+    episode_detail_delay_ms: EPISODE_DETAIL_DELAY_MS,
+    batch_delay_ms:        BATCH_DELAY_MS,
+    anime_concurrency:     ANIME_CONCURRENCY,
+    save_every_n:          SAVE_EVERY_N,
+    cache_skipped:         STATS.cacheSkipped,
     dry_run:          DRY_RUN,
+    fetch_limit:      FETCH_LIMIT,
     elapsed_seconds:  Math.round((Date.now() - STATS.startedAt) / 100) / 10,
     routes_discovered: STATS.routesDiscovered,
     routes_used:       [...STATS.routesUsed].sort(),
@@ -641,6 +817,7 @@ async function printSummary(results) {
   console.log('═══════════════════════════════════════════════════════════════');
   console.log(`  Mode:                ${DRY_RUN ? 'DRY-RUN' : 'FULL'}`);
   console.log(`  Total animes saved:  ${results.length}`);
+  console.log(`  Cache skipped:       ${STATS.cacheSkipped}`);
   console.log(`  Fully enriched:      ${STATS.fullyEnriched}`);
   console.log(`  Base only:           ${STATS.baseOnly}`);
   console.log(`  Routes discovered:   ${STATS.routesDiscovered.length}`);
@@ -676,7 +853,7 @@ async function printSummary(results) {
     unused.forEach(r => console.log(`    - ${r}`));
     console.log('');
   } else if (unused.length) {
-    console.log(`  ${unused.length} routes discovered but not exercised (see meta.json for the full list).\n`);
+    console.log(`  ${unused.length} routes discovered but not exercised (re-run with --write-meta to dump the full list).\n`);
   }
 }
 

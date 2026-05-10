@@ -2,21 +2,18 @@
 
 import { motion } from "framer-motion";
 import { Play, Bookmark } from "lucide-react";
-import { Link } from "@/i18n/routing";
-import type { Anime } from "@/lib/api";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { getEpisodeDisplayNumber, watchPageUrl, type Anime } from "@/lib/api";
 
 interface HeroBannerProps {
   featured: Anime | null;
 }
 
 export default function HeroBanner({ featured }: HeroBannerProps) {
-  const t = useTranslations("Hero");
-
   if (!featured) {
     return (
       <div className="w-full h-[80vh] min-h-[600px] bg-zinc-900 animate-shimmer flex items-center justify-center">
-        <span className="text-zinc-500 font-medium">{t("loading")}</span>
+        <span className="text-zinc-500 font-medium">جاري تحميل الواجهة...</span>
       </div>
     );
   }
@@ -28,8 +25,9 @@ export default function HeroBanner({ featured }: HeroBannerProps) {
                 || "https://placehold.co/1920x1080/18181b/3f3f46?text=Featured+Anime";
   const title  = featured.name_en || featured.name;
   const slug   = featured.slug;
-  const firstEp     = featured.episodes?.[0]?.number;
-  const playHref    = firstEp ? `/anime/${slug}/watch/${firstEp}` : `/anime/${slug}`;
+  const firstEpRow = featured.episodes?.[0];
+  const firstEpNum = firstEpRow ? getEpisodeDisplayNumber(firstEpRow, 0) : null;
+  const playHref = firstEpNum ? watchPageUrl(slug, firstEpNum) : `/anime/${slug}`;
   const detailsHref = `/anime/${slug}`;
 
   return (
@@ -68,7 +66,8 @@ export default function HeroBanner({ featured }: HeroBannerProps) {
           </h1>
 
           <p className="text-zinc-300 text-base md:text-lg leading-snug line-clamp-2 max-w-md">
-            {featured.description || t("subtitle", { title })}
+            {featured.description?.trim() ||
+              `شاهد أحدث الحلقات من «${title}» بجودة عالية وتجربة بث سلسة.`}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -78,7 +77,7 @@ export default function HeroBanner({ featured }: HeroBannerProps) {
               className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-full font-bold text-sm hover:bg-primary-400 transition-all hover:scale-[1.03] shadow-[0_0_25px_rgba(136,8,8,0.45)]"
             >
               <Play className="w-4 h-4 fill-white" />
-              {t("playNow")}
+              ابدأ المشاهدة
             </Link>
 
             {/* Secondary action — outlined brand red, fills with subtle red glow on hover. */}
@@ -87,7 +86,7 @@ export default function HeroBanner({ featured }: HeroBannerProps) {
               className="inline-flex items-center gap-2 px-6 py-3 bg-transparent border-2 border-primary text-primary rounded-full font-bold text-sm hover:bg-primary/10 hover:shadow-[0_0_25px_rgba(136,8,8,0.5)] transition-all hover:scale-[1.03]"
             >
               <Bookmark className="w-4 h-4" />
-              {t("details")}
+              التفاصيل
             </Link>
           </div>
         </motion.div>
