@@ -1,5 +1,7 @@
 import type { Server } from "@/lib/api";
 
+const EXCLUDED_WATCH_SERVERS = ["gofile", "workupload"];
+
 /** Lowercased name + URL for matching when labels are missing or generic. */
 function haystack(s: Server): string {
   return `${s.name || ""} ${s.url || ""}`.toLowerCase();
@@ -21,11 +23,16 @@ export function categorizeWatchServers(servers: Server[]): {
     if (!s?.url?.trim()) continue;
     const h = haystack(s);
     const url = (s.url || "").toLowerCase();
+    const serverName = (s.name || "").toLowerCase();
 
     let bucket: "stream" | "download" = "stream";
 
+    // The source site excludes some file-hosting mirrors from the Watch list.
+    if (EXCLUDED_WATCH_SERVERS.some((excluded) => serverName.includes(excluded) || url.includes(excluded))) {
+      bucket = "download";
+    }
     // 1) Known streaming / embed providers (check before “direct” to avoid mis-classifying embeds)
-    if (
+    else if (
       /mp4upload|yourupload|vidoza|doodstream|\bdood\.(so|ws|to|pm|re|com|watch)\b|fembed|fe-?embed/.test(h) ||
       /streamtape|mixdrop|upstream|vidbom|govid|streamwish|o(?:ny)?load|sbembed|awish|uqload|voe\.|videzz|embedrise/.test(
         h,
