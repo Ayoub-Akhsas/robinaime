@@ -1,7 +1,7 @@
 import type { Server } from "@/lib/api";
 
 const EPISODE_DETAIL_BASE =
-  "https://witanime.pics/wp-json/custom-api/blue/ldo/frum/chd/not/loaded/v1/episode";
+  "https://witanime.you/wp-json/custom-api/blue/ldo/frum/chd/not/loaded/v1/episode";
 
 /** Upstream may return the post as root JSON or under `.data`. */
 function pickEpisodeNode(raw: unknown): Record<string, unknown> | null {
