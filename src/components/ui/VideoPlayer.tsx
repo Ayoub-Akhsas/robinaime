@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
+import { streamIframeSrc } from "@/lib/streamProxy";
 
 interface VideoPlayerProps {
   /** Canonical embed URL (also used for “open in new tab” links outside this file). */
@@ -20,6 +21,8 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
   );
 
   const activeUrl = (url ?? "").trim();
+
+  const iframeSrc = useMemo(() => streamIframeSrc(activeUrl), [activeUrl]);
 
   const isStrictHost = useMemo(() => {
     if (!activeUrl) return false;
@@ -93,8 +96,8 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
 
       {!isStrictHost && activeUrl ? (
         <iframe
-          key={activeUrl}
-          src={activeUrl}
+          key={iframeSrc}
+          src={iframeSrc}
           title="مشغّل الفيديو"
           allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen

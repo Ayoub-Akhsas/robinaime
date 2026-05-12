@@ -1,8 +1,21 @@
+import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import Footer from "@/components/layout/Footer";
+
+function siteMetadataBase(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (raw) {
+    try {
+      return new URL(raw);
+    } catch {
+      /* fall through */
+    }
+  }
+  return new URL("https://robinanime.fun");
+}
 
 const cairo = Cairo({
   variable: "--font-cairo",
@@ -10,7 +23,8 @@ const cairo = Cairo({
   weight: ["300", "400", "500", "600", "700", "800", "900"],
 });
 
-export const metadata = {
+export const metadata: Metadata = {
+  metadataBase: siteMetadataBase(),
   title: "RobinAnime | بث أنمي مميز",
   description: "شاهد أحدث حلقات الأنمي بجودة عالية وتجربة واجهة داكنة فاخرة.",
 };
