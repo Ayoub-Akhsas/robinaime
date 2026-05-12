@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Play } from "lucide-react";
-import { streamIframeSrc } from "@/lib/streamProxy";
 
 interface VideoPlayerProps {
   /** Canonical embed URL (also used for “open in new tab” links outside this file). */
@@ -22,7 +21,16 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
 
   const activeUrl = (url ?? "").trim();
 
-  const iframeSrc = useMemo(() => streamIframeSrc(activeUrl), [activeUrl]);
+  const iframeSrc = useMemo(() => {
+    if (!activeUrl) return "";
+    try {
+      const parsed = new URL(activeUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return activeUrl;
+    } catch {
+      return activeUrl;
+    }
+    return `/api/proxy-stream?url=${encodeURIComponent(activeUrl)}`;
+  }, [activeUrl]);
 
   const isStrictHost = useMemo(() => {
     if (!activeUrl) return false;
