@@ -17,7 +17,7 @@ const STRIP_RESPONSE_HEADERS = new Set([
 
 const PROXY_PREFIX = "/api/proxy-stream?url=";
 
-/** Attributes whose URL values should be resolved and routed through the proxy. */
+/** Attributes whose URL values should be resolved to absolute URLs. */
 const ATTR_NAMES = "src|href|action";
 
 function isAllowedTarget(href: string): boolean {
@@ -80,34 +80,111 @@ function resolveToAbsolute(val: string, pageUrl: string): string | null {
   }
 }
 
-/** Turn a document URL into same-origin proxy URL so the iframe loads assets with correct Referer/CORS. */
-function toProxiedUrl(val: string, pageUrl: string): string | null {
+function getBaseUrl(pageUrl: string): string {
+  try {
+    const u = new URL(pageUrl);
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return "";
+  }
+}
+
+/** Resolve a relative attribute value to its absolute URL on the origin domain (no proxy). */
+function toDirectAbsoluteUrl(val: string, pageUrl: string): string | null {
   if (shouldSkipAttrValue(val)) return null;
   const absolute = resolveToAbsolute(val, pageUrl);
   if (!absolute || !/^https?:\/\//i.test(absolute)) return null;
-  if (!isAllowedTarget(absolute)) return null;
-  return `${PROXY_PREFIX}${encodeURIComponent(absolute)}`;
+  return absolute;
 }
 
 function rewriteHtmlAssetAttrs(html: string, pageUrl: string): string {
   const reDouble = new RegExp(`\\b(${ATTR_NAMES})\\s*=\\s*"([^"]*)"`, "gi");
   let out = html.replace(reDouble, (full, attr: string, val: string) => {
-    const p = toProxiedUrl(val, pageUrl);
+    const p = toDirectAbsoluteUrl(val, pageUrl);
     return p !== null ? `${attr}="${p}"` : full;
   });
 
   const reSingle = new RegExp(`\\b(${ATTR_NAMES})\\s*=\\s*'([^']*)'`, "gi");
   out = out.replace(reSingle, (full, attr: string, val: string) => {
-    const p = toProxiedUrl(val, pageUrl);
+    const p = toDirectAbsoluteUrl(val, pageUrl);
     return p !== null ? `${attr}='${p}'` : full;
   });
 
   const reUnquoted = new RegExp(`\\b(${ATTR_NAMES})\\s*=\\s*([^\\s>"']+)`, "gi");
   out = out.replace(reUnquoted, (full, attr: string, val: string) => {
-    const p = toProxiedUrl(val, pageUrl);
-    return p !== null ? `${attr}=${p}` : full;
+    const p = toDirectAbsoluteUrl(val, pageUrl);
+    return p !== null ? `${attr}="${p}"` : full;
   });
 
+  return out;
+}
+
+/** Rewrite url(...) references inside CSS text to absolute URLs. */
+function rewriteCssUrls(css: string, pageUrl: string): string {
+  return css.replace(
+    /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi,
+    (full, quote: string, rawUrl: string) => {
+      const trimmed = rawUrl.trim();
+      if (
+        !trimmed ||
+        /^data:/i.test(trimmed) ||
+        /^https?:\/\//i.test(trimmed) ||
+        /^\/\//.test(trimmed)
+      ) {
+        return full;
+      }
+      const abs = resolveToAbsolute(trimmed, pageUrl);
+      if (abs && /^https?:\/\//i.test(abs)) {
+        return `url(${quote}${abs}${quote})`;
+      }
+      return full;
+    },
+  );
+}
+
+/** Rewrite url() inside <style> blocks. */
+function rewriteStyleBlocks(html: string, pageUrl: string): string {
+  return html.replace(
+    /<style([^>]*)>([\s\S]*?)<\/style>/gi,
+    (_full, attrs: string, css: string) =>
+      `<style${attrs}>${rewriteCssUrls(css, pageUrl)}</style>`,
+  );
+}
+
+/** Rewrite url() inside inline style="..." attributes. */
+function rewriteInlineStyles(html: string, pageUrl: string): string {
+  return html.replace(/style\s*=\s*"([^"]*)"/gi, (full, val: string) => {
+    const rewritten = rewriteCssUrls(val, pageUrl);
+    return rewritten !== val ? `style="${rewritten}"` : full;
+  });
+}
+
+/**
+ * Rewrite quoted string literals inside <script> blocks that look like
+ * relative URL paths (start with / but not //).
+ */
+function rewriteScriptPaths(html: string, pageUrl: string): string {
+  const base = getBaseUrl(pageUrl);
+  if (!base) return html;
+
+  return html.replace(
+    /<script([^>]*)>([\s\S]*?)<\/script>/gi,
+    (_full, attrs: string, js: string) => {
+      const rewritten = js.replace(
+        /(["'])(\/(?!\/)[a-zA-Z0-9_\-\/.~:@!$&'()*+,;=%]+)\1/g,
+        (_m: string, q: string, path: string) => `${q}${base}${path}${q}`,
+      );
+      return `<script${attrs}>${rewritten}</script>`;
+    },
+  );
+}
+
+/** Run all HTML-rewriting passes: attributes, CSS, and script paths. */
+function rewriteHtml(html: string, pageUrl: string): string {
+  let out = rewriteHtmlAssetAttrs(html, pageUrl);
+  out = rewriteStyleBlocks(out, pageUrl);
+  out = rewriteInlineStyles(out, pageUrl);
+  out = rewriteScriptPaths(out, pageUrl);
   return out;
 }
 
@@ -159,7 +236,7 @@ export async function GET(request: NextRequest) {
   const ct = upstream.headers.get("Content-Type");
   if (isProbablyHtml(ct)) {
     const text = await upstream.text();
-    const rewritten = rewriteHtmlAssetAttrs(text, target);
+    const rewritten = rewriteHtml(text, target);
     stripBodyLengthHints(headers);
     return new NextResponse(rewritten, { status: upstream.status, headers });
   }
