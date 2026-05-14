@@ -1,6 +1,6 @@
 import type { Server } from "@/lib/api";
 
-const EXCLUDED_WATCH_SERVERS = ["gofile", "workupload"];
+const EXCLUDED_WATCH_SERVERS = ["gofile", "workupload", "yonaplay"];
 
 /** Lowercased name + URL for matching when labels are missing or generic. */
 function haystack(s: Server): string {
