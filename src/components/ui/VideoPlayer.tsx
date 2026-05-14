@@ -8,22 +8,58 @@ interface VideoPlayerProps {
   url: string;
 }
 
+/** Hosts that MUST go through the proxy (e.g. 403 without spoofed headers). */
+const PROXY_HOSTS = ["yonaplay"];
+
 /**
- * Convert mp4upload.com page URLs into their embeddable form.
- * e.g. https://www.mp4upload.com/abc123  →  https://www.mp4upload.com/embed-abc123.html
- * Already-embed URLs and non-mp4upload URLs are returned unchanged.
+ * Normalise a URL into its best embeddable form, per-host.
+ *
+ * Mp4Upload: /xyz  →  /embed-xyz.html
+ * Videa:     various shapes  →  /player?v=ID
  */
 function toEmbedUrl(raw: string): string {
   try {
     const u = new URL(raw);
-    if (!/mp4upload\.com$/i.test(u.hostname)) return raw;
-    const path = u.pathname.replace(/\/+$/, "");
-    if (/^\/embed-/i.test(path)) return raw;
-    const id = path.replace(/^\/+/, "");
-    if (!id) return raw;
-    return `${u.origin}/embed-${id}.html`;
+    const host = u.hostname.toLowerCase();
+
+    if (/mp4upload\.com$/i.test(host)) {
+      const path = u.pathname.replace(/\/+$/, "");
+      if (/^\/embed-/i.test(path)) return raw;
+      const id = path.replace(/^\/+/, "");
+      if (!id) return raw;
+      return `${u.origin}/embed-${id}.html`;
+    }
+
+    if (/videa\.hu$/i.test(host)) {
+      const embedMatch = u.pathname.match(/\/player\b/i);
+      if (embedMatch && u.searchParams.get("v")) return raw;
+
+      const idMatch =
+        u.pathname.match(/\/(?:player\?v=|videok\/[^/]+-)([a-zA-Z0-9]+)/) ??
+        u.pathname.match(/\/([a-zA-Z0-9]+)\/?$/);
+      const id = idMatch?.[1] ?? u.searchParams.get("v");
+      if (id) return `https://videa.hu/player?v=${id}`;
+      return raw;
+    }
+
+    return raw;
   } catch {
     return raw;
+  }
+}
+
+/**
+ * Should this URL bypass the proxy and load directly in the iframe?
+ * Returns true for hosts where proxying causes "Product not registered",
+ * "Content ID" errors, or similar IP-based licence checks.
+ */
+function shouldLoadDirect(embedUrl: string): boolean {
+  try {
+    const host = new URL(embedUrl).hostname.toLowerCase();
+    if (PROXY_HOSTS.some((h) => host.includes(h))) return false;
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -40,7 +76,11 @@ export default function VideoPlayer({ url }: VideoPlayerProps) {
     } catch {
       return activeUrl;
     }
+
     const embedUrl = toEmbedUrl(activeUrl);
+
+    if (shouldLoadDirect(embedUrl)) return embedUrl;
+
     return `/api/proxy-stream?url=${encodeURIComponent(embedUrl)}`;
   }, [activeUrl]);
 
