@@ -40,7 +40,7 @@ export default function Navbar() {
     { name: "الرئيسية", href: "/" },
     { name: "قائمة الأنمي", href: "/anime-list" },
     { name: "أفلام الأنمي", href: "/anime-movies" },
-    { name: "أنميات الموسم", href: "/seasonal" },
+    { name: "أنميات الموسم", href: "/season" },
     { name: "مواعيد الحلقات", href: "/schedule" },
     { name: "اتصل بنا", href: "/contact" },
   ];
