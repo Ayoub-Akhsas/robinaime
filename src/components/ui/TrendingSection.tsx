@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useMemo } from "react";
 import useEmblaCarousel from "embla-carousel-react";
-import type { EmblaCarouselType } from "embla-carousel";
+import Autoplay from "embla-carousel-autoplay";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import SkeletonCard from "./SkeletonCard";
@@ -35,32 +35,30 @@ export default function TrendingSection({
   const heading = title ?? "الرائج الآن";
   const isRtl = true;
 
-  const [emblaRef, emblaApi] = useEmblaCarousel({
-    direction: isRtl ? "rtl" : "ltr",
-    align:     "start",
-    loop:      false,
-    skipSnaps: false,
-    dragFree:  true,
-  });
+  const autoplay = useMemo(
+    () =>
+      Autoplay({
+        delay: 4000,
+        stopOnInteraction: false,
+        stopOnMouseEnter: true,
+        playOnInit: true,
+      }),
+    [],
+  );
 
-  const [prevDisabled, setPrevDisabled] = useState(true);
-  const [nextDisabled, setNextDisabled] = useState(true);
+  const [emblaRef, emblaApi] = useEmblaCarousel(
+    {
+      direction: isRtl ? "rtl" : "ltr",
+      align: "start",
+      loop: true,
+      skipSnaps: false,
+      dragFree: false,
+    },
+    [autoplay],
+  );
 
   const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
   const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
-
-  const onSelect = useCallback((api: EmblaCarouselType) => {
-    setPrevDisabled(!api.canScrollPrev());
-    setNextDisabled(!api.canScrollNext());
-  }, []);
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    const id = requestAnimationFrame(() => onSelect(emblaApi));
-    emblaApi.on("reInit", onSelect);
-    emblaApi.on("select", onSelect);
-    return () => cancelAnimationFrame(id);
-  }, [emblaApi, onSelect]);
 
   return (
     <section className={cn("relative z-20 font-cairo group/section", className)}>
@@ -144,7 +142,7 @@ export default function TrendingSection({
               <>
                 <button
                   onClick={isRtl ? scrollNext : scrollPrev}
-                  disabled={isRtl ? nextDisabled : prevDisabled}
+                  disabled={false}
                   className={cn(
                     "absolute top-1/2 -translate-y-1/2 z-30 w-9 h-9 flex items-center justify-center rounded-full bg-zinc-900/95 border border-white/10 text-white opacity-0 group-hover/section:opacity-100 disabled:opacity-0 hover:bg-white hover:text-black transition-all shadow-lg",
                     isRtl ? "-right-2 md:-right-4" : "-left-2 md:-left-4"
@@ -155,7 +153,7 @@ export default function TrendingSection({
                 </button>
                 <button
                   onClick={isRtl ? scrollPrev : scrollNext}
-                  disabled={isRtl ? prevDisabled : nextDisabled}
+                  disabled={false}
                   className={cn(
                     "absolute top-1/2 -translate-y-1/2 z-30 w-9 h-9 flex items-center justify-center rounded-full bg-zinc-900/95 border border-white/10 text-white opacity-0 group-hover/section:opacity-100 disabled:opacity-0 hover:bg-white hover:text-black transition-all shadow-lg",
                     isRtl ? "-left-2 md:-left-4" : "-right-2 md:-right-4"

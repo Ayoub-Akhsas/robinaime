@@ -116,6 +116,11 @@ export function getLatestAnimes(limit = 18): Anime[] {
     .slice(0, limit);
 }
 
+/** Most recently added to the catalog (by `fetched_at`). */
+export function getRecentlyAddedAnimes(limit = 5): Anime[] {
+  return getLatestAnimes(limit);
+}
+
 export function getAnimesByBroadcastDay(day: string): Anime[] {
   const target = day.toLowerCase().trim();
   return ALL.filter((a) => (a.broadcast_day || "").toLowerCase().trim() === target);

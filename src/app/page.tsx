@@ -5,14 +5,15 @@ import {
   getTopAnimes,
   getLatestAnimes,
   getLatestEpisodeFeed,
+  getRecentlyAddedAnimes,
 } from "@/lib/api";
 
 export const dynamic = "force-static";
 
 export default async function Home() {
+  const heroSlides = getRecentlyAddedAnimes(5);
   const trending = getTrendingAnimes(12);
-  const featured = trending[0] ?? null;
-  const trendingTail = trending.slice(1);
+  const trendingTail = trending;
 
   const trendingSlugs = new Set(trending.map((a) => a.slug));
   const topAnimes = getTopAnimes(24).filter((a) => !trendingSlugs.has(a.slug)).slice(0, 12);
@@ -25,7 +26,7 @@ export default async function Home() {
       <Navbar />
 
       <ClientHomeWithRatings
-        featured={featured}
+        heroSlides={heroSlides}
         trendingTail={trendingTail}
         topAnimes={topAnimes}
         latestEpisodes={latestEpisodes}

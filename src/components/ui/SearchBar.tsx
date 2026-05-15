@@ -7,6 +7,7 @@ import Link from "next/link";
 import Fuse from "fuse.js";
 import localAnimes from "@/data/animes.json";
 import type { Anime } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 const TYPE_MAP: Record<string, string> = {
   "10": "TV",
@@ -16,7 +17,14 @@ const TYPE_MAP: Record<string, string> = {
   "11": "ONA",
 };
 
-export default function SearchBar() {
+interface SearchBarProps {
+  /** Pill-shaped inline bar for the main navbar (Moviebox-style). */
+  variant?: "default" | "navbar";
+  className?: string;
+}
+
+export default function SearchBar({ variant = "default", className }: SearchBarProps) {
+  const isNavbar = variant === "navbar";
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,22 +71,40 @@ export default function SearchBar() {
   }, []);
 
   return (
-    <div ref={containerRef} className="relative z-50 flex items-center">
+    <div ref={containerRef} className={cn("relative z-50 flex items-center", className)}>
       {/* Search Toggle Button / Indicator */}
       <button
+        type="button"
         onClick={() => {
           setIsOpen(!isOpen);
           if (!isOpen) setTimeout(() => inputRef.current?.focus(), 100);
         }}
-        className="flex items-center gap-3 px-4 py-2 rounded-xl bg-zinc-900/50 border border-white/5 hover:border-white/10 transition-all group"
+        className={cn(
+          "flex w-full items-center gap-2.5 transition-all group",
+          isNavbar
+            ? "h-10 rounded-full border border-white/10 bg-zinc-900/65 px-4 hover:border-white/20 hover:bg-zinc-900/85"
+            : "gap-3 rounded-xl border border-white/5 bg-zinc-900/50 px-4 py-2 hover:border-white/10",
+        )}
       >
-        <Search className="w-4 h-4 text-zinc-400 group-hover:text-primary transition-colors" />
-        <span className="text-sm text-zinc-500 group-hover:text-zinc-300 transition-colors hidden lg:inline">
-          بحث عن أنمي...
+        <Search className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-primary" />
+        <span
+          className={cn(
+            "truncate text-sm text-zinc-500 transition-colors group-hover:text-zinc-300",
+            isNavbar ? "flex-1 text-start" : "hidden lg:inline",
+          )}
+        >
+          {isNavbar ? "بحث..." : "بحث عن أنمي..."}
         </span>
-        <div className="hidden lg:flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/10 bg-zinc-800/50 text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
-          <Command className="w-2.5 h-2.5" /> K
-        </div>
+        {!isNavbar && (
+          <div className="hidden lg:flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/10 bg-zinc-800/50 text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
+            <Command className="w-2.5 h-2.5" /> K
+          </div>
+        )}
+        {isNavbar && (
+          <kbd className="hidden sm:inline-flex shrink-0 items-center gap-0.5 rounded-md border border-white/10 bg-zinc-800/60 px-1.5 py-0.5 text-[10px] font-bold text-zinc-500">
+            <Command className="h-2.5 w-2.5" />K
+          </kbd>
+        )}
       </button>
 
       <AnimatePresence>
@@ -87,7 +113,12 @@ export default function SearchBar() {
             initial={{ opacity: 0, scale: 0.95, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -10 }}
-            className="absolute right-0 top-0 mt-[-6px] w-[320px] md:w-[400px] glass-panel rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/10 origin-top-right backdrop-blur-2xl"
+            className={cn(
+              "absolute top-full z-50 mt-2 glass-panel overflow-hidden rounded-2xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.5)] backdrop-blur-2xl",
+              isNavbar
+                ? "inset-x-0 w-full min-w-[280px] origin-top"
+                : "end-0 w-[320px] md:w-[400px] origin-top-end",
+            )}
           >
             {/* Input Bar */}
             <div className="flex items-center px-4 h-14 border-b border-white/5">

@@ -11,7 +11,7 @@ import { useJikanRatings } from "@/hooks/useJikanRatings";
 import type { JikanRatingItem } from "@/lib/jikanRatingItem";
 
 interface ClientHomeWithRatingsProps {
-  featured: Anime | null;
+  heroSlides: Anime[];
   trendingTail: Anime[];
   topAnimes: Anime[];
   latestEpisodes: { episode: Episode; anime: Anime }[];
@@ -29,7 +29,7 @@ function toJikanItem(a: Pick<Anime, "slug" | "mal_page" | "name_en" | "name" | "
 }
 
 export default function ClientHomeWithRatings({
-  featured,
+  heroSlides,
   trendingTail,
   topAnimes,
   latestEpisodes,
@@ -37,23 +37,19 @@ export default function ClientHomeWithRatings({
 }: ClientHomeWithRatingsProps) {
   const jikanItems = useMemo(() => {
     const map = new Map<string, JikanRatingItem>();
-    if (featured) map.set(featured.slug, toJikanItem(featured));
+    for (const a of heroSlides) map.set(a.slug, toJikanItem(a));
     for (const a of trendingTail) map.set(a.slug, toJikanItem(a));
     for (const a of topAnimes) map.set(a.slug, toJikanItem(a));
     for (const { anime } of latestEpisodes) map.set(anime.slug, toJikanItem(anime));
     for (const a of fallbackAnimes) map.set(a.slug, toJikanItem(a));
     return [...map.values()];
-  }, [featured, trendingTail, topAnimes, latestEpisodes, fallbackAnimes]);
+  }, [heroSlides, trendingTail, topAnimes, latestEpisodes, fallbackAnimes]);
 
   const { getScore, isScorePending } = useJikanRatings(jikanItems, true);
 
   return (
     <>
-      <HeroBanner
-        featured={featured}
-        displayRating={featured ? getScore(featured.slug) : null}
-        ratingPending={!!featured && isScorePending(featured.slug)}
-      />
+      <HeroBanner slides={heroSlides} getScore={getScore} isScorePending={isScorePending} />
 
       <TrendingSection
         animes={trendingTail}
