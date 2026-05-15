@@ -183,7 +183,7 @@ export default function WatchClient({
   const hasStream = Boolean(activeUrl);
 
   return (
-    <div className={cn("watch-luxury-bg rounded-3xl border border-white/5 overflow-hidden")}>
+    <div className={cn("watch-luxury-bg rounded-3xl border border-white/5 overflow-visible")}>
       <header className="w-full bg-white text-zinc-950 py-3.5 px-4 md:px-8 shadow-[0_1px_0_rgba(0,0,0,0.06)] border-b border-zinc-200/90">
         <h1 className="text-center text-base md:text-lg font-black tracking-tight leading-snug">
           <span className="font-black">{animeTitleLine}</span>
@@ -374,7 +374,7 @@ export default function WatchClient({
 
             <div
               className={cn(
-                "rounded-2xl overflow-hidden bg-black border shadow-2xl transition-[box-shadow,border-color] duration-300",
+                "rounded-2xl overflow-visible bg-black border shadow-2xl transition-[box-shadow,border-color] duration-300",
                 hasStream
                   ? "border-primary/25 shadow-[0_0_36px_rgba(136,8,8,0.18)]"
                   : "aspect-video border-white/10"

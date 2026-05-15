@@ -53,7 +53,7 @@ export default function ClientHomeWithRatings({
 
       <TrendingSection
         animes={trendingTail}
-        className="-mt-44 md:-mt-52"
+        className="-mt-32 md:-mt-40"
         title="الرائج الآن"
         getScore={getScore}
         isScorePending={isScorePending}

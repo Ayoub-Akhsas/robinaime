@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X, Bell, Calendar, User } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import SearchBar from "../ui/SearchBar";
 
@@ -16,39 +16,6 @@ const navLinks = [
   { name: "مواعيد الحلقات", href: "/schedule" },
   { name: "اتصل بنا", href: "/contact" },
 ];
-
-function NavIconButton({
-  href,
-  label,
-  children,
-  className,
-}: {
-  href?: string;
-  label: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  const base = cn(
-    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-    "border border-white/15 bg-zinc-900/40 text-zinc-300",
-    "transition-all duration-200 hover:border-white/25 hover:bg-zinc-800/60 hover:text-white",
-    className,
-  );
-
-  if (href) {
-    return (
-      <Link href={href} className={base} aria-label={label}>
-        {children}
-      </Link>
-    );
-  }
-
-  return (
-    <button type="button" className={base} aria-label={label}>
-      {children}
-    </button>
-  );
-}
 
 export default function Navbar() {
   const [isVisible, setIsVisible] = useState(true);
@@ -88,22 +55,14 @@ export default function Navbar() {
         {/* Logo */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2.5 select-none group"
+          className="flex shrink-0 items-baseline gap-0.5 select-none group"
           aria-label="RobinAnime"
         >
-          <span
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-xl",
-              "bg-primary/15 border border-primary/35 text-primary font-black text-lg leading-none",
-              "shadow-[0_0_20px_rgba(136,8,8,0.25)]",
-              "group-hover:bg-primary/25 group-hover:border-primary/50 transition-colors",
-            )}
-          >
-            R
+          <span className="text-xl font-black tracking-tight text-white transition-colors group-hover:text-zinc-100 md:text-2xl">
+            Robin
           </span>
-          <span className="hidden sm:flex items-baseline gap-0.5">
-            <span className="text-[17px] font-black tracking-tight text-white">Robin</span>
-            <span className="text-[17px] font-black tracking-tight text-primary">Anime</span>
+          <span className="text-xl font-black tracking-tight text-primary drop-shadow-[0_0_14px_rgba(136,8,8,0.45)] transition-[filter] group-hover:drop-shadow-[0_0_18px_rgba(136,8,8,0.55)] md:text-2xl">
+            Anime
           </span>
         </Link>
 
@@ -136,20 +95,8 @@ export default function Navbar() {
           <SearchBar variant="navbar" className="w-full max-w-md" />
         </motion.div>
 
-        {/* Utility icons + mobile toggle */}
-        <motion.div layout className="flex shrink-0 items-center gap-2 md:gap-2.5 ms-auto xl:ms-0">
-          <div className="hidden md:flex items-center gap-2">
-            <NavIconButton label="الإشعارات">
-              <Bell className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </NavIconButton>
-            <NavIconButton href="/schedule" label="مواعيد الحلقات">
-              <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </NavIconButton>
-            <NavIconButton href="/anime-list" label="حسابي">
-              <User className="h-[18px] w-[18px]" strokeWidth={1.75} />
-            </NavIconButton>
-          </div>
-
+        {/* Mobile menu toggle */}
+        <motion.div layout className="flex shrink-0 items-center ms-auto xl:ms-0">
           <button
             type="button"
             className={cn(
@@ -197,15 +144,6 @@ export default function Navbar() {
                   );
                 })}
               </nav>
-
-              <motion.div layout className="flex items-center justify-center gap-3 pt-1 md:hidden">
-                <NavIconButton href="/schedule" label="مواعيد الحلقات">
-                  <Calendar className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                </NavIconButton>
-                <NavIconButton href="/anime-list" label="حسابي">
-                  <User className="h-[18px] w-[18px]" strokeWidth={1.75} />
-                </NavIconButton>
-              </motion.div>
             </div>
           </motion.div>
         )}
