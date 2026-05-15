@@ -4,18 +4,28 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Play } from "lucide-react";
 import { getEpisodeDisplayNumber, watchPageUrl, type Episode, type Anime } from "@/lib/api";
+import AnimeRatingPill from "@/components/ui/AnimeRatingPill";
 
 interface EpisodeCardProps {
   episode: Episode;
-  anime: Pick<Anime, "slug" | "name" | "name_en" | "name_ar" | "image">;
+  anime: Pick<Anime, "slug" | "name" | "name_en" | "name_ar" | "image" | "mal_page">;
   index?: number;
+  displayRating?: number | null;
+  ratingPending?: boolean;
 }
 
-export default function EpisodeCard({ episode, anime, index = 0 }: EpisodeCardProps) {
+export default function EpisodeCard({
+  episode,
+  anime,
+  index = 0,
+  displayRating,
+  ratingPending,
+}: EpisodeCardProps) {
   const animeName = anime.name_en || anime.name || "";
   const epNumber = getEpisodeDisplayNumber(episode, index);
   const image     = episode.screenshot || anime.image || "https://placehold.co/400x600/18181b/3f3f46?text=No+Screenshot";
   const href = watchPageUrl(anime.slug, String(epNumber));
+  const score = displayRating ?? null;
 
   return (
     <motion.div
@@ -28,6 +38,9 @@ export default function EpisodeCard({ episode, anime, index = 0 }: EpisodeCardPr
         href={href}
         className="block relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-zinc-900 border border-white/5 hover:border-primary/50 transition-all duration-500 shadow-2xl"
       >
+        <div className="absolute top-3 end-3 z-20">
+          <AnimeRatingPill score={score} pending={!!ratingPending && score == null} />
+        </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={image}
@@ -53,7 +66,7 @@ export default function EpisodeCard({ episode, anime, index = 0 }: EpisodeCardPr
           </div>
         </div>
 
-        <div className="absolute top-3 left-3 px-2.5 py-1 bg-primary text-white text-[10px] font-black rounded-lg shadow-[0_0_15px_rgba(136,8,8,0.6)] z-10 pointer-events-none">
+        <div className="absolute top-3 start-3 px-2.5 py-1 bg-primary text-white text-[10px] font-black rounded-lg shadow-[0_0_15px_rgba(136,8,8,0.6)] z-10 pointer-events-none">
           EP {epNumber}
         </div>
       </Link>

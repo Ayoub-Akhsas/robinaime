@@ -8,6 +8,7 @@ import Link from "next/link";
 import SkeletonCard from "./SkeletonCard";
 import { cn } from "@/lib/utils";
 import type { Anime } from "@/lib/api";
+import AnimeRatingPill from "@/components/ui/AnimeRatingPill";
 
 interface TrendingSectionProps {
   animes: Array<Partial<Anime> & { slug: string }>;
@@ -17,9 +18,20 @@ interface TrendingSectionProps {
   className?: string;
   /** Optional section heading (Arabic). */
   title?: string;
+  /** Live Jikan score by slug (from `useJikanRatings`). */
+  getScore?: (slug: string) => number | null;
+  /** True while this slug’s batch row has not been merged yet. */
+  isScorePending?: (slug: string) => boolean;
 }
 
-export default function TrendingSection({ animes, isLoading = false, className, title }: TrendingSectionProps) {
+export default function TrendingSection({
+  animes,
+  isLoading = false,
+  className,
+  title,
+  getScore,
+  isScorePending,
+}: TrendingSectionProps) {
   const heading = title ?? "الرائج الآن";
   const isRtl = true;
 
@@ -84,16 +96,23 @@ export default function TrendingSection({ animes, isLoading = false, className, 
                                   || anime.cover
                                   || "https://placehold.co/300x450/18181b/3f3f46?text=No+Image";
 
+                      const slug = anime.slug;
+                      const live = getScore ? getScore(slug) : null;
+                      const pending = !!isScorePending?.(slug);
+
                       return (
                         <div
                           key={anime.id ?? anime.slug ?? i}
                           className="flex-[0_0_45%] sm:flex-[0_0_28%] md:flex-[0_0_22%] lg:flex-[0_0_16%] pl-3 md:pl-4"
                         >
                           <Link
-                            href={`/anime/${anime.slug}`}
+                            href={`/anime/${slug}`}
                             className="group block"
                           >
                             <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border border-white/5 group-hover:border-white/20 transition-all duration-300 shadow-md">
+                              <div className="absolute top-2 end-2 z-20">
+                                <AnimeRatingPill score={live} pending={pending} />
+                              </div>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={image}

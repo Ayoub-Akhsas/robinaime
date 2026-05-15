@@ -4,14 +4,24 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Play } from "lucide-react";
 import type { Anime } from "@/lib/api";
+import AnimeRatingPill from "@/components/ui/AnimeRatingPill";
 
 interface AnimeCardProps {
   anime: Partial<Anime> & { slug: string };
   index?: number;
   featured?: boolean;
+  /** Merged Jikan + catalog score when parent batches ratings. */
+  displayRating?: number | null;
+  ratingPending?: boolean;
 }
 
-export default function AnimeCard({ anime, index = 0, featured = false }: AnimeCardProps) {
+export default function AnimeCard({
+  anime,
+  index = 0,
+  featured = false,
+  displayRating,
+  ratingPending,
+}: AnimeCardProps) {
   const titleEn = anime.name_en || anime.name || "Unknown Anime";
   const thumbnail =
     anime.image ||
@@ -19,6 +29,8 @@ export default function AnimeCard({ anime, index = 0, featured = false }: AnimeC
     "https://placehold.co/400x600/18181b/3f3f46?text=No+Image";
 
   const href = `/anime/${anime.slug}`;
+  const catalogR = typeof anime.rating === "number" && anime.rating > 0 ? anime.rating : null;
+  const score = displayRating ?? catalogR;
 
   return (
     <motion.div
@@ -31,6 +43,9 @@ export default function AnimeCard({ anime, index = 0, featured = false }: AnimeC
         href={href}
         className="block relative w-full aspect-[2/3] rounded-2xl overflow-hidden bg-zinc-900 group border border-white/5 hover:border-primary/50 transition-all duration-500 shadow-2xl"
       >
+        <div className="absolute top-3 end-3 z-20">
+          <AnimeRatingPill score={score} pending={!!ratingPending && score == null} />
+        </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={thumbnail}

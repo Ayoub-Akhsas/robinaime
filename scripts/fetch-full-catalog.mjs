@@ -507,7 +507,7 @@ function shapeAnime({ wpItem, customDetails, episodes, genreMap, scraped }) {
     type:          TYPE_MAP[meta.anime_type?.[0]]     || meta.anime_type?.[0]   || 'TV',
     year:          meta.anime_release_year?.[0] || '',
     season:        meta.anime_season?.[0]       || '',
-    rating:        parseFloat(meta.anime_rating?.[0] || meta.rating?.[0] || '0') || 0,
+    rating:        0,
     views_count:   parseInt(String(meta.term_views_count?.[0] || '0').replace(/,/g, ''), 10) || 0,
     genres,
     episode_count: episodes.length || parseInt(customDetails?.episode_count || '0', 10) || 0,

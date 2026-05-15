@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Calendar, Search, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import AnimeCard from "@/components/ui/AnimeCard";
 import type { Anime } from "@/lib/api";
+import { useJikanRatings } from "@/hooks/useJikanRatings";
+import type { JikanRatingItem } from "@/lib/jikanRatingItem";
 
 interface Day {
   id: string;
@@ -25,6 +27,24 @@ export default function DayTabs({ days, grouped }: DayTabsProps) {
   });
 
   const filteredAnimes = grouped[activeDayId] || [];
+
+  const jikanItems: JikanRatingItem[] = useMemo(() => {
+    const map = new Map<string, JikanRatingItem>();
+    for (const arr of Object.values(grouped)) {
+      for (const a of arr) {
+        map.set(a.slug, {
+          slug: a.slug,
+          mal_page: a.mal_page,
+          name_en: a.name_en,
+          name: a.name,
+          name_ar: a.name_ar,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [grouped]);
+
+  const { getScore, isScorePending } = useJikanRatings(jikanItems, jikanItems.length > 0);
 
   return (
     <>
@@ -96,9 +116,16 @@ export default function DayTabs({ days, grouped }: DayTabsProps) {
               exit={{ opacity: 0, y: -20 }}
               className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6 md:gap-8"
             >
-              {filteredAnimes.map((anime, index) => (
+              {filteredAnimes.map((anime, index) => {
+                const score = getScore(anime.slug);
+                return (
                 <div key={anime.id || index} className="relative group">
-                  <AnimeCard anime={anime} index={index} />
+                  <AnimeCard
+                    anime={anime}
+                    index={index}
+                    displayRating={score}
+                    ratingPending={isScorePending(anime.slug)}
+                  />
 
                   {/* Status Overlay */}
                   <div className="absolute top-3 right-3 z-30 pointer-events-none">
@@ -110,7 +137,8 @@ export default function DayTabs({ days, grouped }: DayTabsProps) {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </motion.div>
           ) : (
             <motion.div

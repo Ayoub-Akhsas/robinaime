@@ -39,7 +39,7 @@ export default function Navbar() {
   const navLinks = [
     { name: "الرئيسية", href: "/" },
     { name: "قائمة الأنمي", href: "/anime-list" },
-    { name: "أفلام الأنمي", href: "/movies" },
+    { name: "أفلام الأنمي", href: "/anime-movies" },
     { name: "أنميات الموسم", href: "/seasonal" },
     { name: "مواعيد الحلقات", href: "/schedule" },
     { name: "اتصل بنا", href: "/contact" },

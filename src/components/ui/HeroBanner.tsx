@@ -4,12 +4,16 @@ import { motion } from "framer-motion";
 import { Play, Bookmark } from "lucide-react";
 import Link from "next/link";
 import { getEpisodeDisplayNumber, watchPageUrl, type Anime } from "@/lib/api";
+import AnimeRatingPill from "@/components/ui/AnimeRatingPill";
 
 interface HeroBannerProps {
   featured: Anime | null;
+  /** Live Jikan score (optional). */
+  displayRating?: number | null;
+  ratingPending?: boolean;
 }
 
-export default function HeroBanner({ featured }: HeroBannerProps) {
+export default function HeroBanner({ featured, displayRating, ratingPending }: HeroBannerProps) {
   if (!featured) {
     return (
       <div className="w-full h-[80vh] min-h-[600px] bg-zinc-900 animate-shimmer flex items-center justify-center">
@@ -64,6 +68,10 @@ export default function HeroBanner({ featured }: HeroBannerProps) {
           <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-white leading-[0.9] tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
             {title}
           </h1>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <AnimeRatingPill score={displayRating ?? null} pending={ratingPending} className="text-sm px-2.5 py-1" />
+          </div>
 
           <p className="text-zinc-300 text-base md:text-lg leading-snug line-clamp-2 max-w-md">
             {featured.description?.trim() ||
