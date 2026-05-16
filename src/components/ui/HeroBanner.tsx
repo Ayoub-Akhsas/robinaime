@@ -9,18 +9,43 @@ import AnimeStarRating from "@/components/ui/AnimeStarRating";
 import { cn } from "@/lib/utils";
 
 const ROTATE_MS = 5000;
+const HERO_PLACEHOLDER =
+  "https://placehold.co/1920x1080/18181b/3f3f46?text=Featured+Anime";
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** First non-empty http(s) URL from candidates. */
+function pickImageUrl(...candidates: (string | undefined | null)[]): string | null {
+  for (const value of candidates) {
+    const trimmed = (value ?? "").trim();
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+      return trimmed;
+    }
+  }
+  return null;
+}
+
+/**
+ * Hero wallpaper from catalog fields (see `scripts/fetch-full-catalog.mjs`):
+ * - `cover` — banner/background (`meta.cover`, `background`, `anime_cover`)
+ * - `image` — poster (`meta.poster`, `anime_poster`)
+ */
 function heroWallpaper(anime: Anime): string {
+  const firstEp = anime.episodes?.[0];
   return (
-    anime.cover ||
-    anime.episodes?.[0]?.screenshot ||
-    anime.image ||
-    "https://placehold.co/1920x1080/18181b/3f3f46?text=Featured+Anime"
+    pickImageUrl(
+      anime.cover,
+      anime.image,
+      firstEp?.screenshot,
+      firstEp?.thumbnail,
+    ) ?? HERO_PLACEHOLDER
   );
+}
+
+function isExternalImageUrl(src: string): boolean {
+  return src.startsWith("http://") || src.startsWith("https://");
 }
 
 interface HeroBannerProps {
@@ -72,8 +97,16 @@ export default function HeroBanner({ slides, getScore, isScorePending }: HeroBan
   return (
     <section className="relative h-[85vh] min-h-[640px] max-h-[880px] w-full overflow-hidden">
       {/* All wallpapers stay mounted — CSS crossfade only */}
-      <div className="absolute inset-0 -z-10" aria-hidden>
-        {slides.map((slide, i) => (
+      <div className="absolute inset-0 z-0" aria-hidden>
+        {slides.map((slide, i) => {
+          const src = heroWallpaper(slide);
+
+          if (i === index) {
+            // TODO: remove after verifying hero URLs in production
+            console.log("Hero Image Src:", slide.cover, "| poster:", slide.image, "| resolved:", src);
+          }
+
+          return (
           <div
             key={slide.slug}
             className={cn(
@@ -83,7 +116,7 @@ export default function HeroBanner({ slides, getScore, isScorePending }: HeroBan
           >
             <div className="absolute inset-0 relative h-full w-full">
               <Image
-                src={heroWallpaper(slide)}
+                src={src}
                 alt=""
                 fill
                 sizes="100vw"
@@ -91,15 +124,17 @@ export default function HeroBanner({ slides, getScore, isScorePending }: HeroBan
                 priority={i === 0}
                 fetchPriority={i === 0 ? "high" : "auto"}
                 loading={i === 0 ? "eager" : "lazy"}
+                unoptimized={isExternalImageUrl(src)}
                 className="object-cover object-center"
               />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Gradient overlays above wallpapers, below content */}
-      <div className="pointer-events-none absolute inset-0 z-0">
+      <div className="pointer-events-none absolute inset-0 z-[1]">
         <div className="absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/85 via-30% to-transparent rtl:bg-gradient-to-l" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#880808]/35 via-transparent to-transparent rtl:bg-gradient-to-l" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/40 to-transparent" />
