@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Navbar from "@/components/layout/Navbar";
 import WatchClient from "@/components/WatchClient";
 import { notFound } from "next/navigation";
@@ -7,8 +8,40 @@ import {
   getEpisodeDisplayNumber,
   type Episode,
 } from "@/lib/api";
+import { buildAnimeDetailsMetadata, buildWatchPageMetadata } from "@/lib/animeSiteMetadata";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ ep?: string | string[] }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const anime = getAnimeBySlug(slug);
+  if (!anime) {
+    return { title: "غير موجود | RobinAnime" };
+  }
+
+  if (!anime.episodes?.length) {
+    return buildAnimeDetailsMetadata(anime, `/anime/${slug}`);
+  }
+
+  const epRaw = sp.ep;
+  const epFromQuery = Array.isArray(epRaw) ? epRaw[0] : epRaw;
+  const defaultEp = getEpisodeDisplayNumber(anime.episodes[0]!, 0);
+  const episodeParam = (epFromQuery && String(epFromQuery).trim()) || defaultEp;
+  const episode = getEpisodeByNumber(slug, episodeParam);
+  if (!episode) {
+    return buildAnimeDetailsMetadata(anime, `/anime/${slug}`);
+  }
+
+  const search = `?ep=${encodeURIComponent(episodeParam)}`;
+  return buildWatchPageMetadata(anime, episodeParam, `/watch/${slug}`, search);
+}
 
 function formatEpisodeAddedLabel(iso?: string | null): string | null {
   if (!iso || typeof iso !== "string") return null;

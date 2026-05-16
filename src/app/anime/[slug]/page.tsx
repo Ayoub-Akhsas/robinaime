@@ -1,14 +1,29 @@
+import type { Metadata } from "next";
 import Navbar from "@/components/layout/Navbar";
 import EpisodesList from "@/components/ui/EpisodesList";
 import Link from "next/link";
 import { Calendar, PlayCircle, Clock, Activity, Monitor, ExternalLink, PlaySquare, Eye, BookOpen } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getAnimeBySlug, getAllAnimes, getEpisodeDisplayNumber, watchPageUrl } from "@/lib/api";
+import { buildAnimeDetailsMetadata } from "@/lib/animeSiteMetadata";
 
 export const dynamic = "force-static";
 
 export function generateStaticParams() {
   return getAllAnimes().map((a) => ({ slug: a.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const anime = getAnimeBySlug(slug);
+  if (!anime) {
+    return { title: "غير موجود | RobinAnime" };
+  }
+  return buildAnimeDetailsMetadata(anime, `/anime/${slug}`);
 }
 
 export default async function AnimePage({ params }: { params: Promise<{ slug: string }> }) {
