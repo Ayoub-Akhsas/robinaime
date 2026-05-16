@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Bookmark } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { getEpisodeDisplayNumber, watchPageUrl, type Anime } from "@/lib/api";
 import AnimeStarRating from "@/components/ui/AnimeStarRating";
@@ -60,6 +61,7 @@ export default function HeroBanner({ slides, getScore, isScorePending }: HeroBan
   const title = current.name_en || current.name;
   const slug = current.slug;
   const bgImage = heroWallpaper(current);
+  const isLcpSlide = index === 0;
   const firstEpRow = current.episodes?.[0];
   const firstEpNum = firstEpRow ? getEpisodeDisplayNumber(firstEpRow, 0) : null;
   const playHref = firstEpNum ? watchPageUrl(slug, firstEpNum) : `/anime/${slug}`;
@@ -81,8 +83,17 @@ export default function HeroBanner({ slides, getScore, isScorePending }: HeroBan
           transition={{ duration: 0.65, ease: "easeInOut" }}
           className="absolute inset-0"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={bgImage} alt="" className="h-full w-full object-cover object-center" />
+          <Image
+            src={bgImage}
+            alt=""
+            fill
+            sizes="100vw"
+            quality={75}
+            priority={isLcpSlide}
+            fetchPriority={isLcpSlide ? "high" : "auto"}
+            loading={isLcpSlide ? "eager" : "lazy"}
+            className="object-cover object-center"
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/85 via-30% to-transparent rtl:bg-gradient-to-l" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#880808]/35 via-transparent to-transparent rtl:bg-gradient-to-l" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/40 to-transparent" />

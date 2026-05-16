@@ -38,6 +38,12 @@ export const viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className="dark">
+      <head>
+        <link rel="dns-prefetch" href="https://witanime.you" />
+        <link rel="preconnect" href="https://witanime.you" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://cdn.myanimelist.net" />
+        <link rel="preconnect" href="https://cdn.myanimelist.net" crossOrigin="anonymous" />
+      </head>
       <body
         className={cn(
           "min-h-screen bg-[#09090b] text-foreground antialiased flex flex-col",
