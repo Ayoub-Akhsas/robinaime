@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import SearchBar from "../ui/SearchBar";
+import { useContactModal } from "@/contexts/ContactModalContext";
 
 const navLinks = [
   { name: "الرئيسية", href: "/" },
@@ -15,13 +16,14 @@ const navLinks = [
   { name: "أنميات الموسم", href: "/season" },
   { name: "مواعيد الحلقات", href: "/schedule" },
   { name: "اتصل بنا", href: "/contact" },
-];
+] as const;
 
 export default function Navbar() {
   const [isVisible, setIsVisible] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const lastScrollY = useRef(0);
+  const { openContactModal } = useContactModal();
 
   useEffect(() => {
     const onScroll = () => {
@@ -69,16 +71,32 @@ export default function Navbar() {
         {/* Desktop nav links */}
         <nav className="hidden xl:flex items-center gap-1 shrink-0" aria-label="التنقل الرئيسي">
           {navLinks.map((link) => {
-            const isActive = pathname === link.href;
+            const isContact = link.href === "/contact";
+            const isActive = !isContact && pathname === link.href;
+
+            if (isContact) {
+              return (
+                <button
+                  key={link.name}
+                  type="button"
+                  onClick={openContactModal}
+                  className={cn(
+                    "px-3.5 py-2 rounded-lg text-[13px] font-bold whitespace-nowrap transition-colors",
+                    "text-zinc-400 hover:text-zinc-200",
+                  )}
+                >
+                  {link.name}
+                </button>
+              );
+            }
+
             return (
               <Link
                 key={link.href}
                 href={link.href}
                 className={cn(
                   "px-3.5 py-2 rounded-lg text-[13px] font-bold whitespace-nowrap transition-colors",
-                  isActive
-                    ? "text-white"
-                    : "text-zinc-400 hover:text-zinc-200",
+                  isActive ? "text-white" : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
                 {link.name}
@@ -127,7 +145,27 @@ export default function Navbar() {
 
               <nav className="flex flex-col gap-1" aria-label="التنقل — جوال">
                 {navLinks.map((link) => {
-                  const isActive = pathname === link.href;
+                  const isContact = link.href === "/contact";
+                  const isActive = !isContact && pathname === link.href;
+
+                  if (isContact) {
+                    return (
+                      <button
+                        key={link.name}
+                        type="button"
+                        onClick={() => {
+                          openContactModal();
+                          setIsMobileMenuOpen(false);
+                        }}
+                        className={cn(
+                          "w-full rounded-xl px-4 py-3 text-start text-[15px] font-bold transition-colors text-zinc-400 hover:bg-white/5 hover:text-zinc-100",
+                        )}
+                      >
+                        {link.name}
+                      </button>
+                    );
+                  }
+
                   return (
                     <Link
                       key={link.href}

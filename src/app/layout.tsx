@@ -5,6 +5,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import Footer from "@/components/layout/Footer";
+import { ContactModalProvider } from "@/contexts/ContactModalContext";
 
 function siteMetadataBase(): URL {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -44,10 +45,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           "font-cairo"
         )}
       >
-        <div className="flex-1 flex flex-col">{children}</div>
-        <Analytics />
-        <SpeedInsights />
-        <Footer />
+        <ContactModalProvider>
+          <div className="flex-1 flex flex-col">{children}</div>
+          <Analytics />
+          <SpeedInsights />
+          <Footer />
+        </ContactModalProvider>
       </body>
     </html>
   );

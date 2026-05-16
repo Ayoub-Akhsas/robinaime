@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useContactModal } from "@/contexts/ContactModalContext";
 
 function TelegramIcon({ className = "" }: { className?: string }) {
   return (
@@ -40,6 +43,8 @@ const SOCIAL_LINKS = [
 ];
 
 export default function Footer() {
+  const { openContactModal } = useContactModal();
+
   return (
     <footer className="relative w-full border-t border-white/5 bg-[#0a0a0d] mt-auto">
       <div className="container mx-auto px-4 md:px-8 py-6">
@@ -51,9 +56,13 @@ export default function Footer() {
             <Link href="/" className="text-zinc-500 text-sm hover:text-white transition-colors">
               الشروط والخصوصية
             </Link>
-            <Link href="/" className="text-zinc-500 text-sm hover:text-white transition-colors">
+            <button
+              type="button"
+              onClick={openContactModal}
+              className="text-zinc-500 text-sm hover:text-white transition-colors text-start"
+            >
               تواصل معنا
-            </Link>
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
